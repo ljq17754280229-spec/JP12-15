@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
-import { INITIAL_STATE } from '../data/seedData';
+import { INITIAL_STATE, REMOVED_DEFENSE_COMPANY_IDS } from '../data/seedData';
 import type {
   AlgoLog,
   AppState,
@@ -23,6 +23,33 @@ export function migrateStoredState(parsed: Partial<AppState>): AppState {
   const storedVersion = typeof parsed.schemaVersion === 'number' ? parsed.schemaVersion : 1;
   let cities = parsed.cities;
   let companies = parsed.companies;
+  let jobs = parsed.jobs;
+
+  if (storedVersion < 3) {
+    const removedSet = new Set(REMOVED_DEFENSE_COMPANY_IDS);
+    const updatedCityMeta = new Map(
+      INITIAL_STATE.cities
+        .filter((c) => c.id === 'city-hefei' || c.id === 'city-nanjing' || c.id === 'city-hangzhou')
+        .map((c) => [c.id, c])
+    );
+
+    cities = cities.map((c) => {
+      const fresh = updatedCityMeta.get(c.id);
+      return fresh ? { ...c, tierTag: fresh.tierTag, pros: fresh.pros } : c;
+    });
+
+    companies = companies.filter((c) => !removedSet.has(c.id));
+
+    const replacementSample3 = INITIAL_STATE.jobs.find((j) => j.id === 'job-sample-3');
+    jobs = jobs
+      .map((j) => {
+        if (j.id === 'job-sample-3' && j.companyId === 'hf-cetc38' && replacementSample3) {
+          return replacementSample3;
+        }
+        return j;
+      })
+      .filter((j) => !removedSet.has(j.companyId));
+  }
 
   if (storedVersion < INITIAL_STATE.schemaVersion) {
     const existingCityIds = new Set(cities.map((c) => c.id));
@@ -44,6 +71,7 @@ export function migrateStoredState(parsed: Partial<AppState>): AppState {
     schemaVersion: INITIAL_STATE.schemaVersion,
     cities,
     companies,
+    jobs,
   };
 }
 
