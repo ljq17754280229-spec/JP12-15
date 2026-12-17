@@ -38,9 +38,9 @@ const NAV_ITEMS: {
   icon: React.ComponentType<{ className?: string }>;
 }[] = [
   { id: 'dashboard', label: '总览与缺口看板', icon: LayoutDashboard },
-  { id: 'cities', label: '逐城攻克 · 企业库', icon: MapPin },
+  { id: 'cities', label: '城市与企业库', icon: MapPin },
   { id: 'jobs', label: '岗位与 JD 技能库', icon: Briefcase },
-  { id: 'study', label: '学习进度中心', icon: GraduationCap },
+  { id: 'study', label: '每日打卡与学习', icon: GraduationCap },
 ];
 
 export function Layout({ activeTab, onSelectTab, children }: LayoutProps) {
@@ -122,7 +122,7 @@ export function Layout({ activeTab, onSelectTab, children }: LayoutProps) {
             <Compass className="w-4 h-4" />
           </div>
           <span className="text-[15px] font-bold tracking-tight truncate">
-            2028 秋招指挥台
+            2028 秋招
           </span>
         </div>
 

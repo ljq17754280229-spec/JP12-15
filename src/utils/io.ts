@@ -1,6 +1,7 @@
 import * as XLSX from 'xlsx';
 import type { AppState } from '../types';
 import { INITIAL_STATE } from '../data/seedData';
+import { clampWeeklyGoalDays, getLocalDateKey } from './checkInAnalytics';
 
 export function serializeStateToJson(state: AppState): string {
   return JSON.stringify(state, null, 2);
@@ -42,6 +43,30 @@ export function parseAndValidateImportJson(jsonText: string): AppState {
       ? candidate.projectMilestones
       : INITIAL_STATE.projectMilestones,
     algoTracker: candidate.algoTracker ?? INITIAL_STATE.algoTracker,
+    checkIn:
+      candidate.checkIn &&
+      typeof candidate.checkIn === 'object' &&
+      Array.isArray(candidate.checkIn.habits) &&
+      candidate.checkIn.records &&
+      typeof candidate.checkIn.records === 'object'
+        ? {
+            weeklyGoalDays: clampWeeklyGoalDays(
+              candidate.checkIn.weeklyGoalDays ?? INITIAL_STATE.checkIn.weeklyGoalDays
+            ),
+            habits:
+              candidate.checkIn.habits.length > 0
+                ? candidate.checkIn.habits
+                : INITIAL_STATE.checkIn.habits,
+            records: candidate.checkIn.records,
+          }
+        : INITIAL_STATE.checkIn,
+    githubRepoStatus:
+      candidate.githubRepoStatus && typeof candidate.githubRepoStatus === 'object'
+        ? candidate.githubRepoStatus
+        : {},
+    customGithubRepos: Array.isArray(candidate.customGithubRepos)
+      ? candidate.customGithubRepos
+      : [],
   };
 }
 
@@ -105,10 +130,21 @@ export function buildExcelWorkbook(state: AppState): XLSX.WorkBook {
     学习备注: s.note,
   }));
 
+  const habitMap = new Map(state.checkIn.habits.map((h) => [h.id, h.label]));
+  const checkInRows = Object.values(state.checkIn.records)
+    .sort((a, b) => b.date.localeCompare(a.date))
+    .map((rec) => ({
+      日期: rec.date,
+      已完成项: rec.habitIds.map((id) => habitMap.get(id) ?? id).join(' / '),
+      '学习时长(分钟)': rec.minutes,
+      今日复盘: rec.note,
+    }));
+
   XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(cityRows), '1_城市总览');
   XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(companyRows), '2_企业清单');
   XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(jobRows), '3_岗位与JD技能');
   XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(skillRows), '4_个人技能进度');
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(checkInRows), '5_每日打卡记录');
 
   return wb;
 }
@@ -118,15 +154,15 @@ export function triggerJsonDownload(state: AppState): void {
   const blob = new Blob([content], { type: 'application/json;charset=utf-8' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
-  const dateStr = new Date().toISOString().slice(0, 10);
+  const dateStr = getLocalDateKey();
   a.href = url;
-  a.download = `2028秋招指挥台备份_${dateStr}.json`;
+  a.download = `2028秋招备份_${dateStr}.json`;
   a.click();
   URL.revokeObjectURL(url);
 }
 
 export function triggerExcelDownload(state: AppState): void {
   const wb = buildExcelWorkbook(state);
-  const dateStr = new Date().toISOString().slice(0, 10);
-  XLSX.writeFile(wb, `2028秋招企业与进度导出_${dateStr}.xlsx`);
+  const dateStr = getLocalDateKey();
+  XLSX.writeFile(wb, `2028秋招导出_${dateStr}.xlsx`);
 }

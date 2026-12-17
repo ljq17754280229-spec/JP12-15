@@ -3,13 +3,18 @@ import { INITIAL_STATE, REMOVED_DEFENSE_COMPANY_IDS } from '../data/seedData';
 import type {
   AlgoLog,
   AppState,
+  CheckInTracker,
   City,
   Company,
+  DailyCheckIn,
+  GithubRoadmapItem,
   JobRole,
+  RepoStudyStatus,
   SkillCategory,
   SkillMastery,
   StudyTask,
 } from '../types';
+import { clampWeeklyGoalDays, getLocalDateKey } from '../utils/checkInAnalytics';
 import { findSkillRecord } from '../utils/skillAnalytics';
 
 const STORAGE_KEY = 'jp2028_command_center_state_v1';
@@ -65,6 +70,33 @@ export function migrateStoredState(parsed: Partial<AppState>): AppState {
     }
   }
 
+  const checkIn: CheckInTracker =
+    parsed.checkIn &&
+    typeof parsed.checkIn === 'object' &&
+    Array.isArray(parsed.checkIn.habits) &&
+    parsed.checkIn.records &&
+    typeof parsed.checkIn.records === 'object'
+      ? {
+          weeklyGoalDays: clampWeeklyGoalDays(
+            parsed.checkIn.weeklyGoalDays ?? INITIAL_STATE.checkIn.weeklyGoalDays
+          ),
+          habits:
+            parsed.checkIn.habits.length > 0
+              ? parsed.checkIn.habits
+              : INITIAL_STATE.checkIn.habits,
+          records: parsed.checkIn.records,
+        }
+      : INITIAL_STATE.checkIn;
+
+  const githubRepoStatus: Record<string, RepoStudyStatus> =
+    parsed.githubRepoStatus && typeof parsed.githubRepoStatus === 'object'
+      ? parsed.githubRepoStatus
+      : {};
+
+  const customGithubRepos: GithubRoadmapItem[] = Array.isArray(parsed.customGithubRepos)
+    ? parsed.customGithubRepos
+    : [];
+
   return {
     ...INITIAL_STATE,
     ...parsed,
@@ -72,6 +104,38 @@ export function migrateStoredState(parsed: Partial<AppState>): AppState {
     cities,
     companies,
     jobs,
+    checkIn,
+    githubRepoStatus,
+    customGithubRepos,
+  };
+}
+
+function touchTodayCheckIn(prevCheckIn: CheckInTracker, optionalHabitId?: string): CheckInTracker {
+  const todayKey = getLocalDateKey();
+  const existing = prevCheckIn.records[todayKey];
+  const validHabitId =
+    optionalHabitId && prevCheckIn.habits.some((h) => h.id === optionalHabitId)
+      ? optionalHabitId
+      : undefined;
+
+  const nextHabitIds = validHabitId
+    ? Array.from(new Set([...(existing?.habitIds ?? []), validHabitId]))
+    : existing?.habitIds ?? [];
+
+  const nextRecord: DailyCheckIn = {
+    date: todayKey,
+    habitIds: nextHabitIds,
+    minutes: Math.max(existing?.minutes ?? 0, 15),
+    note: existing?.note ?? '',
+    updatedAt: new Date().toISOString(),
+  };
+
+  return {
+    ...prevCheckIn,
+    records: {
+      ...prevCheckIn.records,
+      [todayKey]: nextRecord,
+    },
   };
 }
 
@@ -123,6 +187,17 @@ interface AppContextValue {
   addAlgoLog: (log: Omit<AlgoLog, 'id' | 'date'>) => void;
   deleteAlgoLog: (id: string) => void;
   updateAlgoCounts: (patch: { carlDone?: number; carlTarget?: number; hot100Done?: number; hot100Target?: number }) => void;
+  // Daily check-in
+  saveCheckIn: (dateKey: string, payload: { habitIds: string[]; minutes: number; note: string }) => void;
+  deleteCheckIn: (dateKey: string) => void;
+  quickCheckInToday: (habitId?: string) => void;
+  setWeeklyCheckInGoal: (days: number) => void;
+  addHabitItem: (label: string, hint?: string) => void;
+  deleteHabitItem: (id: string) => void;
+  // GitHub roadmaps
+  setGithubRepoStatus: (repoId: string, status: RepoStudyStatus) => void;
+  addCustomGithubRepo: (item: Omit<GithubRoadmapItem, 'id' | 'custom'>) => void;
+  deleteCustomGithubRepo: (id: string) => void;
   // Import & Reset
   replaceAllState: (next: AppState) => void;
   resetToSeed: () => void;
@@ -219,7 +294,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     const created: JobRole = {
       ...job,
       id: makeId('job'),
-      updatedAt: new Date().toISOString().slice(0, 10),
+      updatedAt: getLocalDateKey(),
     };
     setState((prev) => ({
       ...prev,
@@ -233,7 +308,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setState((prev) => ({
       ...prev,
       jobs: prev.jobs.map((j) =>
-        j.id === id ? { ...j, ...patch, updatedAt: new Date().toISOString().slice(0, 10) } : j
+        j.id === id ? { ...j, ...patch, updatedAt: getLocalDateKey() } : j
       ),
     }));
   };
@@ -275,10 +350,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   };
 
   const toggleStudyTask = (id: string) => {
-    setState((prev) => ({
-      ...prev,
-      studyTasks: prev.studyTasks.map((t) => (t.id === id ? { ...t, done: !t.done } : t)),
-    }));
+    setState((prev) => {
+      const target = prev.studyTasks.find((t) => t.id === id);
+      const markingDone = Boolean(target && !target.done);
+      return {
+        ...prev,
+        studyTasks: prev.studyTasks.map((t) => (t.id === id ? { ...t, done: !t.done } : t)),
+        checkIn: markingDone ? touchTodayCheckIn(prev.checkIn) : prev.checkIn,
+      };
+    });
   };
 
   const addStudyTask = (phase: string, title: string) => {
@@ -293,17 +373,23 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   };
 
   const toggleMilestoneTask = (milestoneId: string, taskId: string) => {
-    setState((prev) => ({
-      ...prev,
-      projectMilestones: prev.projectMilestones.map((m) =>
-        m.id === milestoneId
-          ? {
-              ...m,
-              tasks: m.tasks.map((t) => (t.id === taskId ? { ...t, done: !t.done } : t)),
-            }
-          : m
-      ),
-    }));
+    setState((prev) => {
+      const milestone = prev.projectMilestones.find((m) => m.id === milestoneId);
+      const task = milestone?.tasks.find((t) => t.id === taskId);
+      const markingDone = Boolean(task && !task.done);
+      return {
+        ...prev,
+        projectMilestones: prev.projectMilestones.map((m) =>
+          m.id === milestoneId
+            ? {
+                ...m,
+                tasks: m.tasks.map((t) => (t.id === taskId ? { ...t, done: !t.done } : t)),
+              }
+            : m
+        ),
+        checkIn: markingDone ? touchTodayCheckIn(prev.checkIn, 'h-ros2') : prev.checkIn,
+      };
+    });
   };
 
   const addMilestoneTask = (milestoneId: string, text: string) => {
@@ -334,7 +420,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     const entry: AlgoLog = {
       ...log,
       id: makeId('algo'),
-      date: new Date().toISOString().slice(0, 10),
+      date: getLocalDateKey(),
     };
     setState((prev) => ({
       ...prev,
@@ -350,6 +436,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             : prev.algoTracker.hot100Done,
         logs: [entry, ...prev.algoTracker.logs],
       },
+      checkIn: touchTodayCheckIn(prev.checkIn, 'h-algo'),
     }));
   };
 
@@ -389,6 +476,132 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }));
   };
 
+  const saveCheckIn = (
+    dateKey: string,
+    payload: { habitIds: string[]; minutes: number; note: string }
+  ) => {
+    const minutes = Math.max(0, Math.round(payload.minutes));
+    const note = payload.note.trim();
+    const habitIds = Array.from(new Set(payload.habitIds));
+
+    setState((prev) => {
+      const nextRecords = { ...prev.checkIn.records };
+      if (habitIds.length === 0 && minutes === 0 && !note) {
+        delete nextRecords[dateKey];
+      } else {
+        nextRecords[dateKey] = {
+          date: dateKey,
+          habitIds,
+          minutes,
+          note,
+          updatedAt: new Date().toISOString(),
+        };
+      }
+      return {
+        ...prev,
+        checkIn: { ...prev.checkIn, records: nextRecords },
+      };
+    });
+  };
+
+  const deleteCheckIn = (dateKey: string) => {
+    setState((prev) => {
+      if (!prev.checkIn.records[dateKey]) return prev;
+      const nextRecords = { ...prev.checkIn.records };
+      delete nextRecords[dateKey];
+      return {
+        ...prev,
+        checkIn: { ...prev.checkIn, records: nextRecords },
+      };
+    });
+  };
+
+  const quickCheckInToday = (habitId?: string) => {
+    setState((prev) => {
+      const fallback = habitId ?? prev.checkIn.habits[0]?.id;
+      return {
+        ...prev,
+        checkIn: touchTodayCheckIn(prev.checkIn, fallback),
+      };
+    });
+  };
+
+  const setWeeklyCheckInGoal = (days: number) => {
+    const clamped = clampWeeklyGoalDays(days);
+    setState((prev) => ({
+      ...prev,
+      checkIn: { ...prev.checkIn, weeklyGoalDays: clamped },
+    }));
+  };
+
+  const addHabitItem = (label: string, hint: string = '') => {
+    const clean = label.trim();
+    if (!clean) return;
+    setState((prev) => ({
+      ...prev,
+      checkIn: {
+        ...prev.checkIn,
+        habits: [
+          ...prev.checkIn.habits,
+          { id: makeId('h'), label: clean, hint: hint.trim() },
+        ],
+      },
+    }));
+  };
+
+  const deleteHabitItem = (id: string) => {
+    setState((prev) => ({
+      ...prev,
+      checkIn: {
+        ...prev.checkIn,
+        habits: prev.checkIn.habits.filter((h) => h.id !== id),
+      },
+    }));
+  };
+
+  const setGithubRepoStatus = (repoId: string, status: RepoStudyStatus) => {
+    setState((prev) => ({
+      ...prev,
+      githubRepoStatus: {
+        ...prev.githubRepoStatus,
+        [repoId]: status,
+      },
+    }));
+  };
+
+  const addCustomGithubRepo = (item: Omit<GithubRoadmapItem, 'id' | 'custom'>) => {
+    const cleanTitle = item.title.trim();
+    const cleanUrl = item.url.trim();
+    if (!cleanTitle || !cleanUrl) return;
+    const created: GithubRoadmapItem = {
+      ...item,
+      id: makeId('gh-custom'),
+      title: cleanTitle,
+      repo: item.repo.trim() || cleanTitle,
+      url: cleanUrl,
+      summary: item.summary.trim(),
+      focus: item.focus.trim(),
+      skip: item.skip.trim(),
+      custom: true,
+    };
+    setState((prev) => ({
+      ...prev,
+      customGithubRepos: [created, ...prev.customGithubRepos],
+    }));
+  };
+
+  const deleteCustomGithubRepo = (id: string) => {
+    setState((prev) => {
+      const nextStatus = { ...prev.githubRepoStatus };
+      delete nextStatus[id];
+      return {
+        ...prev,
+        customGithubRepos: prev.customGithubRepos.filter((r) => r.id !== id),
+        githubRepoStatus: nextStatus,
+      };
+    });
+  };
+
   const replaceAllState = (next: AppState) => setState(next);
   const resetToSeed = () => setState(INITIAL_STATE);
 
@@ -419,6 +632,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         addAlgoLog,
         deleteAlgoLog,
         updateAlgoCounts,
+        saveCheckIn,
+        deleteCheckIn,
+        quickCheckInToday,
+        setWeeklyCheckInGoal,
+        addHabitItem,
+        deleteHabitItem,
+        setGithubRepoStatus,
+        addCustomGithubRepo,
+        deleteCustomGithubRepo,
         replaceAllState,
         resetToSeed,
       }}

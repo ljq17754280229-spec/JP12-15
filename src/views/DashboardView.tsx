@@ -3,8 +3,8 @@ import {
   ArrowRight,
   Briefcase,
   Building2,
+  CalendarCheck,
   CheckCircle2,
-  Code2,
   MapPin,
   Plus,
 } from 'lucide-react';
@@ -15,6 +15,7 @@ import {
   type SectorFilter,
   type SkillMastery,
 } from '../types';
+import { computeCheckInStats } from '../utils/checkInAnalytics';
 import { computeSkillGaps, getJobsByFilter } from '../utils/skillAnalytics';
 import { SectorSwitch } from '../components/SectorSwitch';
 
@@ -52,7 +53,7 @@ export function DashboardView({
   onGoToStudy,
   onGoToJobs,
 }: DashboardViewProps) {
-  const { state, upsertSkillMastery, setTargetPoolSize, addAlgoLog } = useApp();
+  const { state, upsertSkillMastery, setTargetPoolSize, addAlgoLog, quickCheckInToday } = useApp();
   const [highPriorityOnly, setHighPriorityOnly] = useState(true);
   const [editingPoolTarget, setEditingPoolTarget] = useState(false);
   const [poolInput, setPoolInput] = useState(String(state.targetPoolSize));
@@ -105,6 +106,8 @@ export function DashboardView({
 
   const totalTasks = state.studyTasks.length;
   const doneTasks = state.studyTasks.filter((t) => t.done).length;
+  const checkInStats = useMemo(() => computeCheckInStats(state.checkIn), [state.checkIn]);
+  const totalAlgoDone = state.algoTracker.carlDone + state.algoTracker.hot100Done;
   const taskPct = totalTasks > 0 ? Math.round((doneTasks / totalTasks) * 100) : 0;
 
   const totalMilestoneTasks = state.projectMilestones.reduce(
@@ -155,7 +158,7 @@ export function DashboardView({
             onClick={() => onOpenCity(activeCity.id)}
             className="px-4 py-2 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-white dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-white text-sm font-medium flex items-center gap-1.5 transition-colors cursor-pointer shrink-0"
           >
-            继续攻克「{activeCity.name}」
+            继续查看「{activeCity.name}」
             <ArrowRight className="w-4 h-4" />
           </button>
         )}
@@ -268,18 +271,30 @@ export function DashboardView({
           className="rounded-xl border border-slate-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 space-y-3 cursor-pointer hover:border-zinc-400 dark:hover:border-zinc-600 transition-[border-color] shadow-[0_1px_2px_rgba(15,23,42,0.03)] dark:shadow-none"
         >
           <div className="flex items-center justify-between text-sm text-zinc-500 dark:text-zinc-400">
-            <span>刷题与路线</span>
-            <Code2 className="w-4 h-4 text-zinc-400 dark:text-zinc-500" />
+            <span>今日打卡与刷题</span>
+            <CalendarCheck className="w-4 h-4 text-zinc-400 dark:text-zinc-500" />
           </div>
-          <div className="flex items-baseline gap-1.5">
-            <span className="text-[30px] leading-none font-bold font-mono tabular-nums tracking-tight text-zinc-900 dark:text-zinc-50">
-              {state.algoTracker.carlDone + state.algoTracker.hot100Done}
+          <div className="flex items-baseline justify-between gap-2">
+            <div className="flex items-baseline gap-1.5">
+              <span className="text-[30px] leading-none font-bold font-mono tabular-nums tracking-tight text-zinc-900 dark:text-zinc-50">
+                {checkInStats.currentStreak}
+              </span>
+              <span className="text-sm font-normal text-zinc-400">天连续</span>
+            </div>
+            <span className="inline-flex items-center gap-1.5 text-[13px] text-zinc-500 dark:text-zinc-400">
+              <span
+                className={`w-2 h-2 rounded-full ${
+                  checkInStats.todayCheckedIn
+                    ? 'bg-indigo-500'
+                    : 'bg-slate-300 dark:bg-zinc-600'
+                }`}
+              />
+              {checkInStats.todayCheckedIn ? '已打卡' : '待打卡'}
             </span>
-            <span className="text-sm font-normal text-zinc-400">题</span>
           </div>
-          <div className="text-[13px] text-zinc-500 dark:text-zinc-400">
-            路线完成 {taskPct}% · Hot100 {state.algoTracker.hot100Done}/
-            {state.algoTracker.hot100Target}
+          <div className="text-[13px] text-zinc-500 dark:text-zinc-400 font-mono tabular-nums">
+            本周 {checkInStats.weekCheckedDays}/{checkInStats.weeklyGoalDays} 天 · 已刷{' '}
+            {totalAlgoDone} 题 · 路线 {taskPct}%
           </div>
         </div>
       </div>
@@ -451,22 +466,51 @@ export function DashboardView({
         </div>
 
         <div className="rounded-xl border border-slate-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-6 space-y-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)] dark:shadow-none">
-          <div className="flex items-center justify-between">
-            <h3 className="text-base font-bold text-zinc-900 dark:text-zinc-50">
-              滚雪球项目进度
-            </h3>
-            <button
-              type="button"
-              onClick={onGoToStudy}
-              className="text-[13px] text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100 cursor-pointer"
-            >
-              查看详情 →
-            </button>
+          {/* Today's Check-in quick strip */}
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-slate-100 dark:border-zinc-800">
+            <div className="flex items-center gap-2 text-sm">
+              <span
+                className={`w-2 h-2 rounded-full ${
+                  checkInStats.todayCheckedIn
+                    ? 'bg-indigo-500'
+                    : 'bg-slate-300 dark:bg-zinc-600'
+                }`}
+              />
+              <span className="font-semibold text-zinc-900 dark:text-zinc-50">
+                今日打卡
+              </span>
+              <span className="text-[13px] text-zinc-500 dark:text-zinc-400 font-mono tabular-nums">
+                {checkInStats.todayCheckedIn
+                  ? `已打卡 · 连续 ${checkInStats.currentStreak} 天`
+                  : `未打卡 · 连续 ${checkInStats.currentStreak} 天`}
+              </span>
+            </div>
+            <div className="flex items-center gap-2.5">
+              {!checkInStats.todayCheckedIn && (
+                <button
+                  type="button"
+                  onClick={() => quickCheckInToday()}
+                  className="px-3 py-1 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-white dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-white text-[13px] font-medium cursor-pointer transition-colors"
+                >
+                  一键保底打卡
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={onGoToStudy}
+                className="text-[13px] text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100 cursor-pointer"
+              >
+                去打卡详情 →
+              </button>
+            </div>
           </div>
+
           <div className="space-y-2">
-            <div className="flex justify-between text-sm">
-              <span className="text-zinc-500 dark:text-zinc-400">v0.1 → v0.5 总进度</span>
-              <span className="font-mono font-semibold tabular-nums text-zinc-900 dark:text-zinc-100">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-base font-bold text-zinc-900 dark:text-zinc-50">
+                滚雪球项目进度
+              </h3>
+              <span className="font-mono text-[13px] font-semibold tabular-nums text-zinc-700 dark:text-zinc-300">
                 {doneMilestoneTasks} / {totalMilestoneTasks} ({milestonePct}%)
               </span>
             </div>
@@ -475,6 +519,9 @@ export function DashboardView({
                 className="h-full rounded-full bg-indigo-600/80 dark:bg-indigo-400/80 transition-all"
                 style={{ width: `${milestonePct}%` }}
               />
+            </div>
+            <div className="text-[13px] text-zinc-500 dark:text-zinc-400">
+              v0.1 → v0.5 总进度
             </div>
           </div>
 

@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { INITIAL_STATE, REMOVED_DEFENSE_COMPANY_IDS } from '../../data/seedData';
+import { GITHUB_ROADMAP_ITEMS } from '../../data/githubRoadmaps';
 import { migrateStoredState } from '../../context/AppContext';
+import type { CheckInTracker } from '../../types';
+import {
+  buildHeatmapWeeks,
+  computeCheckInStats,
+  getCheckInLevel,
+  getLocalDateKey,
+  shiftLocalDate,
+} from '../checkInAnalytics';
 import { computeSkillGaps, normalizeSkillName } from '../skillAnalytics';
 import {
   buildExcelWorkbook,
@@ -40,11 +49,61 @@ describe('skillAnalytics', () => {
 
 describe('JSON and Excel I/O', () => {
   it('round-trips full application state cleanly through JSON', () => {
-    const json = serializeStateToJson(INITIAL_STATE);
+    const withData = {
+      ...INITIAL_STATE,
+      checkIn: {
+        ...INITIAL_STATE.checkIn,
+        weeklyGoalDays: 4,
+        records: {
+          '2026-12-17': {
+            date: '2026-12-17',
+            habitIds: ['h-cpp', 'h-algo'],
+            minutes: 45,
+            note: '复习智能指针',
+            updatedAt: '2026-12-17T04:00:00.000Z',
+          },
+        },
+      },
+      githubRepoStatus: { 'gh-modern-cpp': '在学' as const },
+      customGithubRepos: [
+        {
+          id: 'gh-custom-1',
+          track: '机器人软件' as const,
+          repo: 'ros-navigation/navigation2',
+          title: 'Nav2',
+          url: 'https://github.com/ros-navigation/navigation2',
+          summary: '导航框架',
+          focus: '接口层',
+          skip: '',
+          custom: true,
+        },
+      ],
+    };
+
+    const json = serializeStateToJson(withData);
     const restored = parseAndValidateImportJson(json);
     expect(restored.cities.length).toBe(INITIAL_STATE.cities.length);
     expect(restored.companies.length).toBe(INITIAL_STATE.companies.length);
     expect(restored.jobs.length).toBe(INITIAL_STATE.jobs.length);
+    expect(restored.checkIn.weeklyGoalDays).toBe(4);
+    expect(restored.checkIn.records['2026-12-17']?.note).toBe('复习智能指针');
+    expect(restored.githubRepoStatus['gh-modern-cpp']).toBe('在学');
+    expect(restored.customGithubRepos.length).toBe(1);
+  });
+
+  it('imports legacy JSON backups without checkIn or github fields safely', () => {
+    const legacyPayload = {
+      schemaVersion: 3,
+      targetPoolSize: 80,
+      cities: INITIAL_STATE.cities,
+      companies: INITIAL_STATE.companies,
+      jobs: INITIAL_STATE.jobs,
+    };
+    const restored = parseAndValidateImportJson(JSON.stringify(legacyPayload));
+    expect(restored.checkIn.weeklyGoalDays).toBe(5);
+    expect(restored.checkIn.habits.length).toBe(4);
+    expect(restored.githubRepoStatus).toEqual({});
+    expect(restored.customGithubRepos).toEqual([]);
   });
 
   it('rejects malformed JSON backup files safely', () => {
@@ -52,13 +111,14 @@ describe('JSON and Excel I/O', () => {
     expect(() => parseAndValidateImportJson('{}')).toThrow();
   });
 
-  it('builds a 4-sheet Excel workbook from state', () => {
+  it('builds a 5-sheet Excel workbook from state', () => {
     const wb = buildExcelWorkbook(INITIAL_STATE);
     expect(wb.SheetNames).toEqual([
       '1_城市总览',
       '2_企业清单',
       '3_岗位与JD技能',
       '4_个人技能进度',
+      '5_每日打卡记录',
     ]);
   });
 });
@@ -91,7 +151,7 @@ describe('seed data integrity and schema migration', () => {
     }
   });
 
-  it('migrates v1 snapshot to v3 removing defense institutes, adding Wuxi, and preserving user edits', () => {
+  it('migrates v1 snapshot to v4 removing defense institutes, adding Wuxi, and preserving user edits', () => {
     const v1Cities = INITIAL_STATE.cities.filter(
       (c) => c.id === 'city-hefei' || c.id === 'city-suzhou'
     );
@@ -131,7 +191,7 @@ describe('seed data integrity and schema migration', () => {
       jobs: v1Jobs,
     });
 
-    expect(migrated.schemaVersion).toBe(3);
+    expect(migrated.schemaVersion).toBe(4);
     expect(migrated.cities.some((c) => c.id === 'city-custom')).toBe(true);
     expect(migrated.cities.some((c) => c.id === 'city-nanjing')).toBe(true);
     expect(migrated.cities.some((c) => c.id === 'city-hangzhou')).toBe(true);
@@ -141,9 +201,11 @@ describe('seed data integrity and schema migration', () => {
     expect(migrated.companies.some((c) => c.id === 'hf-cetc38')).toBe(false);
     expect(migrated.companies.find((c) => c.id === 'hf-nio')?.surveyed).toBe(true);
     expect(migrated.jobs.find((j) => j.id === 'job-sample-3')?.companyId).toBe('hf-sungrow');
+    expect(migrated.checkIn.habits.length).toBe(4);
+    expect(migrated.githubRepoStatus).toEqual({});
   });
 
-  it('migrates v2 snapshot to v3 removing all 10 defense institutes and keeping custom user stage', () => {
+  it('migrates v2 snapshot to v4 removing all 10 defense institutes and keeping custom user stage', () => {
     const v2Cities = INITIAL_STATE.cities
       .filter((c) => c.id !== 'city-wuxi')
       .map((c) => (c.id === 'city-nanjing' ? { ...c, stage: '正在调研' as const } : c));
@@ -173,7 +235,7 @@ describe('seed data integrity and schema migration', () => {
       jobs: v2Jobs,
     });
 
-    expect(migrated.schemaVersion).toBe(3);
+    expect(migrated.schemaVersion).toBe(4);
     expect(migrated.cities.length).toBe(5);
     expect(migrated.cities.find((c) => c.id === 'city-nanjing')?.stage).toBe('正在调研');
     expect(migrated.cities.find((c) => c.id === 'city-nanjing')?.tierTag).not.toContain('军工');
@@ -185,5 +247,136 @@ describe('seed data integrity and schema migration', () => {
     }
     expect(migrated.companies.filter((c) => c.cityId === 'city-wuxi').length).toBe(24);
     expect(migrated.jobs.find((j) => j.id === 'job-sample-3')?.companyId).toBe('hf-sungrow');
+  });
+
+  it('migrates v3 snapshot to v4 adding checkIn defaults without touching existing data', () => {
+    const v3Companies = INITIAL_STATE.companies.map((c) =>
+      c.id === 'hz-hikrobot' ? { ...c, notes: '自定义备注' } : c
+    );
+    const migrated = migrateStoredState({
+      schemaVersion: 3,
+      cities: INITIAL_STATE.cities,
+      companies: v3Companies,
+      jobs: INITIAL_STATE.jobs,
+    });
+
+    expect(migrated.schemaVersion).toBe(4);
+    expect(migrated.companies.length).toBe(120);
+    expect(migrated.companies.find((c) => c.id === 'hz-hikrobot')?.notes).toBe('自定义备注');
+    expect(migrated.checkIn.weeklyGoalDays).toBe(5);
+    expect(migrated.checkIn.habits.length).toBe(4);
+    expect(migrated.checkIn.records).toEqual({});
+    expect(migrated.githubRepoStatus).toEqual({});
+    expect(migrated.customGithubRepos).toEqual([]);
+  });
+});
+
+describe('checkInAnalytics and GitHub roadmap integrity', () => {
+  it('formats local date keys and shifts across month/year boundaries cleanly', () => {
+    expect(getLocalDateKey(new Date(2026, 11, 5, 23, 55, 0))).toBe('2026-12-05');
+    expect(shiftLocalDate('2026-12-31', 1)).toBe('2027-01-01');
+    expect(shiftLocalDate('2027-01-01', -1)).toBe('2026-12-31');
+    expect(shiftLocalDate('2027-03-01', -1)).toBe('2027-02-28');
+  });
+
+  it('computes heatmap intensity levels 0..4 correctly', () => {
+    expect(getCheckInLevel(undefined)).toBe(0);
+    expect(getCheckInLevel({ date: '2026-12-17', habitIds: [], minutes: 0, note: '仅备注', updatedAt: '' })).toBe(0);
+    expect(getCheckInLevel({ date: '2026-12-17', habitIds: ['h-cpp'], minutes: 15, note: '', updatedAt: '' })).toBe(1);
+    expect(getCheckInLevel({ date: '2026-12-17', habitIds: ['h-cpp', 'h-algo'], minutes: 20, note: '', updatedAt: '' })).toBe(2);
+    expect(getCheckInLevel({ date: '2026-12-17', habitIds: ['h-cpp'], minutes: 60, note: '', updatedAt: '' })).toBe(3);
+    expect(getCheckInLevel({ date: '2026-12-17', habitIds: ['h-cpp'], minutes: 120, note: '', updatedAt: '' })).toBe(4);
+    expect(getCheckInLevel({ date: '2026-12-17', habitIds: ['a', 'b', 'c', 'd'], minutes: 25, note: '', updatedAt: '' })).toBe(4);
+  });
+
+  it('supports graceful streaks, resets after two missed days, and handles Sunday weeks', () => {
+    const tracker: CheckInTracker = {
+      weeklyGoalDays: 5,
+      habits: INITIAL_STATE.checkIn.habits,
+      records: {
+        '2026-12-10': { date: '2026-12-10', habitIds: ['h-cpp'], minutes: 30, note: '', updatedAt: '' },
+        '2026-12-11': { date: '2026-12-11', habitIds: ['h-cpp'], minutes: 30, note: '', updatedAt: '' },
+        '2026-12-12': { date: '2026-12-12', habitIds: ['h-cpp'], minutes: 30, note: '', updatedAt: '' },
+        '2026-12-13': { date: '2026-12-13', habitIds: ['h-cpp'], minutes: 30, note: '', updatedAt: '' },
+        '2026-12-15': { date: '2026-12-15', habitIds: ['h-cpp'], minutes: 15, note: '', updatedAt: '' },
+        '2026-12-16': { date: '2026-12-16', habitIds: ['h-algo'], minutes: 45, note: '', updatedAt: '' },
+      },
+    };
+
+    // Today 2026-12-17 not yet checked in -> graceful streak keeps 15 & 16 (2 days)
+    const morningStats = computeCheckInStats(tracker, '2026-12-17');
+    expect(morningStats.todayCheckedIn).toBe(false);
+    expect(morningStats.currentStreak).toBe(2);
+    expect(morningStats.longestStreak).toBe(4);
+    expect(morningStats.totalDays).toBe(6);
+    expect(morningStats.totalMinutes).toBe(180);
+    // Week of Mon 2026-12-14 .. Sun 2026-12-20 has Dec 15 & Dec 16 = 2 days
+    expect(morningStats.weekCheckedDays).toBe(2);
+    expect(morningStats.weeklyGoalMet).toBe(false);
+
+    // Check in today -> streak becomes 3, week days becomes 3
+    const withToday: CheckInTracker = {
+      ...tracker,
+      records: {
+        ...tracker.records,
+        '2026-12-17': { date: '2026-12-17', habitIds: ['h-ros2'], minutes: 60, note: '', updatedAt: '' },
+      },
+    };
+    const activeStats = computeCheckInStats(withToday, '2026-12-17');
+    expect(activeStats.todayCheckedIn).toBe(true);
+    expect(activeStats.currentStreak).toBe(3);
+    expect(activeStats.weekCheckedDays).toBe(3);
+
+    // Skip Dec 17 & Dec 18 -> streak drops to 0 on Dec 18
+    const missedStats = computeCheckInStats(tracker, '2026-12-18');
+    expect(missedStats.currentStreak).toBe(0);
+
+    // Sunday edge case: 2026-12-20 belongs to Mon 2026-12-14 .. Sun 2026-12-20 (NOT next week)
+    const sundayStats = computeCheckInStats(
+      {
+        ...tracker,
+        records: {
+          '2026-12-14': { date: '2026-12-14', habitIds: ['h-cpp'], minutes: 15, note: '', updatedAt: '' },
+          '2026-12-20': { date: '2026-12-20', habitIds: ['h-cpp'], minutes: 15, note: '', updatedAt: '' },
+        },
+      },
+      '2026-12-20'
+    );
+    expect(sundayStats.weekCheckedDays).toBe(2);
+  });
+
+  it('builds a 12x7 heatmap marking future days and mapping levels', () => {
+    const tracker: CheckInTracker = {
+      weeklyGoalDays: 5,
+      habits: INITIAL_STATE.checkIn.habits,
+      records: {
+        '2026-12-17': { date: '2026-12-17', habitIds: ['h-cpp', 'h-algo'], minutes: 60, note: 'good', updatedAt: '' },
+      },
+    };
+    const weeks = buildHeatmapWeeks(tracker, 12, '2026-12-17'); // Thursday
+    expect(weeks.length).toBe(12);
+    for (const w of weeks) {
+      expect(w.days.length).toBe(7);
+    }
+    const lastWeek = weeks[11];
+    const thu = lastWeek.days[3];
+    const fri = lastWeek.days[4];
+    expect(thu.dateKey).toBe('2026-12-17');
+    expect(thu.isToday).toBe(true);
+    expect(thu.isFuture).toBe(false);
+    expect(thu.level).toBe(3);
+    expect(fri.dateKey).toBe('2026-12-18');
+    expect(fri.isFuture).toBe(true);
+    expect(fri.level).toBe(0);
+  });
+
+  it('contains 15 curated GitHub roadmap repos with unique IDs and valid GitHub URLs', () => {
+    expect(GITHUB_ROADMAP_ITEMS.length).toBe(15);
+    const ids = new Set<string>();
+    for (const item of GITHUB_ROADMAP_ITEMS) {
+      expect(ids.has(item.id)).toBe(false);
+      ids.add(item.id);
+      expect(item.url.startsWith('https://github.com/')).toBe(true);
+    }
   });
 });

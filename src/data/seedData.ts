@@ -14,7 +14,7 @@ export const REMOVED_DEFENSE_COMPANY_IDS: readonly string[] = [
 ];
 
 export const INITIAL_STATE: AppState = {
-  schemaVersion: 3,
+  schemaVersion: 4,
   targetPoolSize: 80,
   cities: [
     {
@@ -1570,4 +1570,16 @@ export const INITIAL_STATE: AppState = {
     hot100Target: 100,
     logs: [],
   },
+  checkIn: {
+    weeklyGoalDays: 5,
+    habits: [
+      { id: 'h-cpp', label: '现代 C++ / Linux', hint: '看 1 节教程或敲 20 行代码' },
+      { id: 'h-algo', label: '算法刷题', hint: '至少做 1 题或复盘旧题' },
+      { id: 'h-ros2', label: 'ROS2 / 实验室项目', hint: '推进节点、仿真或滚雪球任务' },
+      { id: 'h-jd', label: '看 JD / 复盘', hint: '逛 1 家目标企业或记录 1 条笔记' },
+    ],
+    records: {},
+  },
+  githubRepoStatus: {},
+  customGithubRepos: [],
 };

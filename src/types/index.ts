@@ -101,6 +101,63 @@ export interface AlgoTracker {
   logs: AlgoLog[];
 }
 
+export interface HabitItem {
+  id: string;
+  label: string;
+  hint: string;
+}
+
+export interface DailyCheckIn {
+  date: string; // local YYYY-MM-DD
+  habitIds: string[];
+  minutes: number;
+  note: string;
+  updatedAt: string;
+}
+
+export interface CheckInTracker {
+  weeklyGoalDays: number;
+  habits: HabitItem[];
+  records: Record<string, DailyCheckIn>;
+}
+
+export type RoadmapTrack =
+  | '共用树干'
+  | '机器人软件'
+  | '嵌入式Linux'
+  | '智驾中间件'
+  | '机器人测开';
+
+export const ROADMAP_TRACKS: RoadmapTrack[] = [
+  '共用树干',
+  '机器人软件',
+  '嵌入式Linux',
+  '智驾中间件',
+  '机器人测开',
+];
+
+export type RepoStudyStatus = '未开始' | '已Star' | '在学' | '已吃透';
+
+export const REPO_STUDY_STATUSES: RepoStudyStatus[] = [
+  '未开始',
+  '已Star',
+  '在学',
+  '已吃透',
+];
+
+export interface GithubRoadmapItem {
+  id: string;
+  track: RoadmapTrack;
+  repo: string;
+  title: string;
+  url: string;
+  summary: string;
+  focus: string;
+  skip: string;
+  starter?: boolean;
+  custom?: boolean;
+}
+
 export interface AppState {
   schemaVersion: number;
   targetPoolSize: number;
@@ -111,6 +168,9 @@ export interface AppState {
   studyTasks: StudyTask[];
   projectMilestones: ProjectMilestone[];
   algoTracker: AlgoTracker;
+  checkIn: CheckInTracker;
+  githubRepoStatus: Record<string, RepoStudyStatus>;
+  customGithubRepos: GithubRoadmapItem[];
 }
 
 export const JOB_STATUSES: JobStatus[] = [
