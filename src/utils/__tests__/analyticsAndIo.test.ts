@@ -151,7 +151,7 @@ describe('seed data integrity and schema migration', () => {
     }
   });
 
-  it('migrates v1 snapshot to v4 removing defense institutes, adding Wuxi, and preserving user edits', () => {
+  it('migrates v1 snapshot to v5 removing defense institutes, adding Wuxi, and preserving user edits', () => {
     const v1Cities = INITIAL_STATE.cities.filter(
       (c) => c.id === 'city-hefei' || c.id === 'city-suzhou'
     );
@@ -191,7 +191,7 @@ describe('seed data integrity and schema migration', () => {
       jobs: v1Jobs,
     });
 
-    expect(migrated.schemaVersion).toBe(4);
+    expect(migrated.schemaVersion).toBe(5);
     expect(migrated.cities.some((c) => c.id === 'city-custom')).toBe(true);
     expect(migrated.cities.some((c) => c.id === 'city-nanjing')).toBe(true);
     expect(migrated.cities.some((c) => c.id === 'city-hangzhou')).toBe(true);
@@ -205,7 +205,7 @@ describe('seed data integrity and schema migration', () => {
     expect(migrated.githubRepoStatus).toEqual({});
   });
 
-  it('migrates v2 snapshot to v4 removing all 10 defense institutes and keeping custom user stage', () => {
+  it('migrates v2 snapshot to v5 removing all 10 defense institutes and keeping custom user stage', () => {
     const v2Cities = INITIAL_STATE.cities
       .filter((c) => c.id !== 'city-wuxi')
       .map((c) => (c.id === 'city-nanjing' ? { ...c, stage: '正在调研' as const } : c));
@@ -235,7 +235,7 @@ describe('seed data integrity and schema migration', () => {
       jobs: v2Jobs,
     });
 
-    expect(migrated.schemaVersion).toBe(4);
+    expect(migrated.schemaVersion).toBe(5);
     expect(migrated.cities.length).toBe(5);
     expect(migrated.cities.find((c) => c.id === 'city-nanjing')?.stage).toBe('正在调研');
     expect(migrated.cities.find((c) => c.id === 'city-nanjing')?.tierTag).not.toContain('军工');
@@ -249,7 +249,7 @@ describe('seed data integrity and schema migration', () => {
     expect(migrated.jobs.find((j) => j.id === 'job-sample-3')?.companyId).toBe('hf-sungrow');
   });
 
-  it('migrates v3 snapshot to v4 adding checkIn defaults without touching existing data', () => {
+  it('migrates v3 snapshot to v5 adding checkIn defaults without touching existing data', () => {
     const v3Companies = INITIAL_STATE.companies.map((c) =>
       c.id === 'hz-hikrobot' ? { ...c, notes: '自定义备注' } : c
     );
@@ -260,7 +260,7 @@ describe('seed data integrity and schema migration', () => {
       jobs: INITIAL_STATE.jobs,
     });
 
-    expect(migrated.schemaVersion).toBe(4);
+    expect(migrated.schemaVersion).toBe(5);
     expect(migrated.companies.length).toBe(120);
     expect(migrated.companies.find((c) => c.id === 'hz-hikrobot')?.notes).toBe('自定义备注');
     expect(migrated.checkIn.weeklyGoalDays).toBe(5);
@@ -268,6 +268,25 @@ describe('seed data integrity and schema migration', () => {
     expect(migrated.checkIn.records).toEqual({});
     expect(migrated.githubRepoStatus).toEqual({});
     expect(migrated.customGithubRepos).toEqual([]);
+  });
+
+  it('migrates v4 snapshot to v5 upgrading legacy studyTasks while preserving custom user tasks', () => {
+    const migrated = migrateStoredState({
+      schemaVersion: 4,
+      cities: INITIAL_STATE.cities,
+      companies: INITIAL_STATE.companies,
+      jobs: INITIAL_STATE.jobs,
+      studyTasks: [
+        { id: 't-p0-1', phase: 'Phase 0 缓冲起步', title: '旧任务', done: true },
+        { id: 'task-custom-1', phase: '自定义阶段', title: '手动加的任务', done: false },
+      ],
+    });
+
+    expect(migrated.schemaVersion).toBe(5);
+    expect(migrated.studyTasks.some((t) => t.id === 't-p0-1')).toBe(false);
+    expect(migrated.studyTasks.some((t) => t.id === 't-s1-1')).toBe(true);
+    expect(migrated.studyTasks.some((t) => t.id === 't-s2-1')).toBe(true);
+    expect(migrated.studyTasks.some((t) => t.id === 'task-custom-1')).toBe(true);
   });
 });
 

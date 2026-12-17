@@ -14,7 +14,7 @@ export const REMOVED_DEFENSE_COMPANY_IDS: readonly string[] = [
 ];
 
 export const INITIAL_STATE: AppState = {
-  schemaVersion: 4,
+  schemaVersion: 5,
   targetPoolSize: 80,
   cities: [
     {
@@ -1490,21 +1490,37 @@ export const INITIAL_STATE: AppState = {
     { id: 'sk-hw', name: '硬件调试', category: '汽车电子与底层', mastery: '未开始', note: '原理图、示波器/逻辑分析仪' },
   ],
   studyTasks: [
-    { id: 't-p0-1', phase: 'Phase 0 缓冲起步', title: '研一上期末课程稳稳全过，不挂科', done: false },
-    { id: 't-p0-2', phase: 'Phase 0 缓冲起步', title: '新电脑配好 Ubuntu + ROS2 环境，前两月敲完整 colcon 命令不配 cb 别名', done: false },
-    { id: 't-p0-3', phase: 'Phase 0 缓冲起步', title: '在本网站先逐家调研完「合肥」代表企业 JD，明确心仪方向', done: false },
-    { id: 't-p1-1', phase: 'Phase 1 两周热身', title: '第1周算法热身：力扣 704 / 27 / 977 / 209 / 203 / 206（数组+链表）', done: false },
-    { id: 't-p1-2', phase: 'Phase 1 两周热身', title: '第2周算法热身：力扣 242 / 349 / 1 / 344 / 541（哈希+字符串）', done: false },
-    { id: 't-p1-3', phase: 'Phase 1 两周热身', title: '手敲推进手头 ROS2 rclcpp 基础教程，查透遇到的 Lambda 与智能指针写法', done: false },
-    { id: 't-p2-1', phase: 'Phase 2 核心发力', title: '手写简化版 MySharedPtr，复习虚函数表、右值引用与三五法则', done: false },
-    { id: 't-p2-2', phase: 'Phase 2 核心发力', title: '完成 Linux 工程三件套实操：独立 CMake 工程 + GDB 查段错误 + ASan 查泄漏', done: false },
-    { id: 't-p2-3', phase: 'Phase 2 核心发力', title: '攻克 ROS2 进阶 4 实验：多线程执行器、零拷贝、QoS/DDS、Lifecycle', done: false },
-    { id: 't-p2-4', phase: 'Phase 2 核心发力', title: '刷完《代码随想录》第一轮（累计 150~180 题）', done: false },
-    { id: 't-p3-1', phase: 'Phase 3 研二实习', title: '进指定公司后主动争取通信框架、多线程/边缘端性能调优模块并记录量化数据', done: false },
-    { id: 't-p3-2', phase: 'Phase 3 研二实习', title: '研二下前收尾毕业小论文与实验，绝不拖延到秋招', done: false },
-    { id: 't-p3-3', phase: 'Phase 3 研二实习', title: '二刷 LeetCode Hot 100，达到中等题 20 分钟内稳定 AC', done: false },
-    { id: 't-p4-1', phase: 'Phase 4 秋招冲刺', title: '将个人项目与研二实习“去水下化”包装为通用嵌入式 Linux C++ 简历亮点', done: false },
-    { id: 't-p4-2', phase: 'Phase 4 秋招冲刺', title: '将多城市投递池扩充至 80+ 家，按冲刺/主力/保底三梯队投递 2028 秋招', done: false },
+    // 第 1 站：C++ 补课（类 + STL + 现代 C++，≤ 1 个月）
+    { id: 't-s1-1', phase: '第 1 站 · C++ 补课（≤ 1 个月）', title: '新电脑配好 Ubuntu 开发环境（VS Code + GCC + Git + ROS2，敲完整 colcon 命令不配偷懒别名）', done: false },
+    { id: 't-s1-2', phase: '第 1 站 · C++ 补课（≤ 1 个月）', title: '黑马 1.5–2x 速温「类与对象」（继承、多态/虚函数、虚析构、const 引用传参；跳过基础语法与控制台项目）', done: false },
+    { id: 't-s1-3', phase: '第 1 站 · C++ 补课（≤ 1 个月）', title: '黑马 1.5–2x 速温「STL 常用容器」（vector/string/queue/map/set，配合力扣简单题练熟 API）', done: false },
+    { id: 't-s1-4', phase: '第 1 站 · C++ 补课（≤ 1 个月）', title: '现代 C++ ① 智能指针：unique_ptr / shared_ptr / weak_ptr 破循环引用，亲手敲 20 行验证', done: false },
+    { id: 't-s1-5', phase: '第 1 站 · C++ 补课（≤ 1 个月）', title: '现代 C++ ② 右值与移动语义：std::move、移动构造/赋值、零拷贝原理，亲手敲 20 行验证', done: false },
+    { id: 't-s1-6', phase: '第 1 站 · C++ 补课（≤ 1 个月）', title: '现代 C++ ③ Lambda 与回调：[=]/[&]/[this] 防悬空坑、std::function 与 std::bind，亲手敲 20 行验证', done: false },
+    { id: 't-s1-7', phase: '第 1 站 · C++ 补课（≤ 1 个月）', title: '现代 C++ ④ C++11 多线程：std::thread、mutex、lock_guard/unique_lock、condition_variable、atomic', done: false },
+    { id: 't-s1-8', phase: '第 1 站 · C++ 补课（≤ 1 个月）', title: '现代 C++ ⑤ 高频语法糖与 STL：auto、范围 for、override、enum class、结构化绑定、unordered_map、std::chrono', done: false },
+    { id: 't-s1-9', phase: '第 1 站 · C++ 补课（≤ 1 个月）', title: '编译链接与动静态库：看懂链接器报错原理，顺手了解 C++17 optional / string_view / filesystem', done: false },
+
+    // 第 2 站：CMake 与工程起步（v0.1 ~ v0.2）
+    { id: 't-s2-1', phase: '第 2 站 · CMake 与工程起步', title: '2–3 天速通《爱编程的大丙 CMake》（掌握 include/ src/ CMakeLists.txt、动静态库与多目录链接）', done: false },
+    { id: 't-s2-2', phase: '第 2 站 · CMake 与工程起步', title: '完成滚雪球 v0.1：脱离 ROS2 的纯 C++ CMake 骨架 + 50~80 行带时间戳和日志级别的文件日志类', done: false },
+    { id: 't-s2-3', phase: '第 2 站 · CMake 与工程起步', title: '完成滚雪球 v0.2：手写线程安全阻塞队列 + 简易线程池，实现异步写日志与任务解耦', done: false },
+
+    // 第 3 站：Linux 网络通信与排错（研一下 · v0.3）
+    { id: 't-s3-1', phase: '第 3 站 · Linux 网络与排错', title: '系统学习 Linux 系统与网络编程（Socket TCP/UDP、粘包拆包、epoll 事件循环、共享内存 IPC）', done: false },
+    { id: 't-s3-2', phase: '第 3 站 · Linux 网络与排错', title: '掌握 Linux 排错三件套：亲手用 GDB 查段错误（Core Dump）、用 ASan / Valgrind 抓出内存泄漏', done: false },
+    { id: 't-s3-3', phase: '第 3 站 · Linux 网络与排错', title: '完成滚雪球 v0.3：自定义二进制帧协议（帧头+长度+CRC校验+心跳重连）+ Mock 丢包压测', done: false },
+
+    // 第 4 站：ROS2 进阶与实验室合流（v0.4 ~ v0.5）
+    { id: 't-s4-1', phase: '第 4 站 · ROS2 进阶与合流', title: '攻克 ROS2 rclcpp 进阶 4 大机制：多线程执行器 & 回调组、QoS/DDS、进程内零拷贝、Lifecycle 节点', done: false },
+    { id: 't-s4-2', phase: '第 4 站 · ROS2 进阶与合流', title: '与实验室 Linux 无人船上位机合流，完成 v0.4（epoll/零拷贝桥接 ROS2 + rosbag2 离线回放排查）', done: false },
+    { id: 't-s4-3', phase: '第 4 站 · ROS2 进阶与合流', title: '完成 v0.5 工程验收：接入 GoogleTest (gtest) 写单测、ASan 长稳拷机 0 泄漏、整理量化延迟对比报告', done: false },
+
+    // 第 5 站：全程副线与 2028 秋招冲刺
+    { id: 't-s5-1', phase: '第 5 站 · 算法副线与秋招冲刺', title: '全程副线（研一）：每天 1 道《代码随想录》（累计 150~180 题，卡 15 分钟直接看卡哥视频再手敲 AC）', done: false },
+    { id: 't-s5-2', phase: '第 5 站 · 算法副线与秋招冲刺', title: '研二指定公司实习：主动争取通信框架、多线程或边缘端性能优化模块，沉淀量化成果并收尾小论文', done: false },
+    { id: 't-s5-3', phase: '第 5 站 · 算法副线与秋招冲刺', title: '研二下秋招前 2–3 个月：用 LeetCode Hot 100 过高频+错题，集中突击 C++ STL/OS/计网核心八股', done: false },
+    { id: 't-s5-4', phase: '第 5 站 · 算法副线与秋招冲刺', title: '2028 秋招投递：聚焦「机器人软件 / 嵌入式Linux / 智驾中间件 / 机器人测开」，按三梯队投递江浙皖 80+ 企', done: false },
   ],
   projectMilestones: [
     {

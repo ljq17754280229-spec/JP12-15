@@ -184,7 +184,7 @@ export function StudyProgressView() {
 
   const [milestoneInputs, setMilestoneInputs] = useState<Record<string, string>>({});
 
-  const [newTaskPhase, setNewTaskPhase] = useState('Phase 1 两周热身');
+  const [newTaskPhase, setNewTaskPhase] = useState('第 1 站 · C++ 补课（≤ 1 个月）');
   const [newTaskTitle, setNewTaskTitle] = useState('');
 
   const [newSkillName, setNewSkillName] = useState('');
@@ -193,11 +193,11 @@ export function StudyProgressView() {
 
   const phases = useMemo(() => {
     const order = [
-      'Phase 0 缓冲起步',
-      'Phase 1 两周热身',
-      'Phase 2 核心发力',
-      'Phase 3 研二实习',
-      'Phase 4 秋招冲刺',
+      '第 1 站 · C++ 补课（≤ 1 个月）',
+      '第 2 站 · CMake 与工程起步',
+      '第 3 站 · Linux 网络与排错',
+      '第 4 站 · ROS2 进阶与合流',
+      '第 5 站 · 算法副线与秋招冲刺',
     ];
     const extras = Array.from(new Set(state.studyTasks.map((t) => t.phase))).filter(
       (p) => !order.includes(p)

@@ -106,6 +106,18 @@ export function migrateStoredState(parsed: Partial<AppState>): AppState {
     ? parsed.customGithubRepos
     : [];
 
+  let studyTasks: StudyTask[] = Array.isArray(parsed.studyTasks)
+    ? parsed.studyTasks
+    : INITIAL_STATE.studyTasks;
+
+  if (storedVersion < 5) {
+    // Replace old v1-v4 seed roadmap tasks (t-p0-*..t-p4-*) with the finalized 5-station roadmap,
+    // while keeping any custom tasks the user manually added.
+    const legacySeedPattern = /^t-p[0-4]-/;
+    const customUserTasks = studyTasks.filter((t) => !legacySeedPattern.test(t.id));
+    studyTasks = [...INITIAL_STATE.studyTasks, ...customUserTasks];
+  }
+
   return {
     ...INITIAL_STATE,
     ...parsed,
@@ -113,6 +125,7 @@ export function migrateStoredState(parsed: Partial<AppState>): AppState {
     cities,
     companies,
     jobs,
+    studyTasks,
     checkIn,
     githubRepoStatus,
     customGithubRepos,
