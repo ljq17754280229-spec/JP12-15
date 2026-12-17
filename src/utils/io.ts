@@ -62,7 +62,20 @@ export function parseAndValidateImportJson(jsonText: string): AppState {
         : INITIAL_STATE.checkIn,
     githubRepoStatus:
       candidate.githubRepoStatus && typeof candidate.githubRepoStatus === 'object'
-        ? candidate.githubRepoStatus
+        ? Object.fromEntries(
+            Object.entries(candidate.githubRepoStatus).map(([k, v]) => {
+              const raw = String(v);
+              const normalized =
+                raw === '已Star' || raw === '已收藏'
+                  ? '已收藏'
+                  : raw === '在学' || raw === '在看'
+                  ? '在看'
+                  : raw === '已吃透' || raw === '已看完'
+                  ? '已看完'
+                  : '未开始';
+              return [k, normalized];
+            })
+          )
         : {},
     customGithubRepos: Array.isArray(candidate.customGithubRepos)
       ? candidate.customGithubRepos

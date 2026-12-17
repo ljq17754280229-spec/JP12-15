@@ -64,15 +64,15 @@ describe('JSON and Excel I/O', () => {
           },
         },
       },
-      githubRepoStatus: { 'gh-modern-cpp': '在学' as const },
+      githubRepoStatus: { 'course-cherno-cpp': '在看' as const },
       customGithubRepos: [
         {
           id: 'gh-custom-1',
           track: '机器人软件' as const,
-          repo: 'ros-navigation/navigation2',
-          title: 'Nav2',
-          url: 'https://github.com/ros-navigation/navigation2',
-          summary: '导航框架',
+          repo: 'B站 · 自定义',
+          title: 'Nav2 视频实战',
+          url: 'https://www.bilibili.com/video/BV1xx',
+          summary: '导航框架视频',
           focus: '接口层',
           skip: '',
           custom: true,
@@ -87,7 +87,7 @@ describe('JSON and Excel I/O', () => {
     expect(restored.jobs.length).toBe(INITIAL_STATE.jobs.length);
     expect(restored.checkIn.weeklyGoalDays).toBe(4);
     expect(restored.checkIn.records['2026-12-17']?.note).toBe('复习智能指针');
-    expect(restored.githubRepoStatus['gh-modern-cpp']).toBe('在学');
+    expect(restored.githubRepoStatus['course-cherno-cpp']).toBe('在看');
     expect(restored.customGithubRepos.length).toBe(1);
   });
 
@@ -370,13 +370,32 @@ describe('checkInAnalytics and GitHub roadmap integrity', () => {
     expect(fri.level).toBe(0);
   });
 
-  it('contains 15 curated GitHub roadmap repos with unique IDs and valid GitHub URLs', () => {
-    expect(GITHUB_ROADMAP_ITEMS.length).toBe(15);
+  it('contains 12 curated Bilibili video courses with valid video and companion URLs', () => {
+    expect(GITHUB_ROADMAP_ITEMS.length).toBe(12);
     const ids = new Set<string>();
     for (const item of GITHUB_ROADMAP_ITEMS) {
       expect(ids.has(item.id)).toBe(false);
       ids.add(item.id);
-      expect(item.url.startsWith('https://github.com/')).toBe(true);
+      expect(item.url.startsWith('https://search.bilibili.com/')).toBe(true);
+      expect(item.companionUrl?.startsWith('https://')).toBe(true);
     }
+
+    // Legacy repo statuses normalize cleanly to video course statuses
+    const migrated = migrateStoredState({
+      schemaVersion: 4,
+      cities: INITIAL_STATE.cities,
+      companies: INITIAL_STATE.companies,
+      jobs: INITIAL_STATE.jobs,
+      githubRepoStatus: {
+        a: '已Star' as never,
+        b: '在学' as never,
+        c: '已吃透' as never,
+      },
+    });
+    expect(migrated.githubRepoStatus).toEqual({
+      a: '已收藏',
+      b: '在看',
+      c: '已看完',
+    });
   });
 });

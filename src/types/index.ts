@@ -136,24 +136,26 @@ export const ROADMAP_TRACKS: RoadmapTrack[] = [
   '机器人测开',
 ];
 
-export type RepoStudyStatus = '未开始' | '已Star' | '在学' | '已吃透';
+export type RepoStudyStatus = '未开始' | '已收藏' | '在看' | '已看完';
 
 export const REPO_STUDY_STATUSES: RepoStudyStatus[] = [
   '未开始',
-  '已Star',
-  '在学',
-  '已吃透',
+  '已收藏',
+  '在看',
+  '已看完',
 ];
 
 export interface GithubRoadmapItem {
   id: string;
   track: RoadmapTrack;
-  repo: string;
+  repo: string; // instructor / platform badge, e.g. 'B站 · 15分钟/集'
   title: string;
   url: string;
   summary: string;
   focus: string;
   skip: string;
+  companionUrl?: string;
+  companionLabel?: string;
   starter?: boolean;
   custom?: boolean;
 }

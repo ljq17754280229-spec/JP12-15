@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
-  BookMarked,
+  BookOpen,
   CalendarCheck,
   Check,
   CheckSquare,
@@ -9,6 +9,7 @@ import {
   Flame,
   Layers,
   ListChecks,
+  PlayCircle,
   Plus,
   Sparkles,
   Square,
@@ -56,11 +57,11 @@ const HEATMAP_LEVEL_CLASSES: Record<0 | 1 | 2 | 3 | 4, string> = {
 
 function getRepoStatusStyle(status: RepoStudyStatus): string {
   switch (status) {
-    case '已吃透':
+    case '已看完':
       return 'border-emerald-200 dark:border-emerald-800/80 text-emerald-700 dark:text-emerald-300 bg-emerald-50/70 dark:bg-emerald-950/30';
-    case '在学':
+    case '在看':
       return 'border-indigo-200 dark:border-indigo-800/80 text-indigo-700 dark:text-indigo-300 bg-indigo-50/70 dark:bg-indigo-950/30';
-    case '已Star':
+    case '已收藏':
       return 'border-slate-200 dark:border-zinc-700 text-zinc-700 dark:text-zinc-200 bg-slate-50 dark:bg-zinc-800/70';
     default:
       return 'border-slate-200 dark:border-zinc-700 text-zinc-600 dark:text-zinc-300 bg-white dark:bg-zinc-900';
@@ -162,9 +163,9 @@ export function StudyProgressView() {
     let mastered = 0;
     for (const item of allGithubRepos) {
       const st = state.githubRepoStatus[item.id] ?? '未开始';
-      if (st === '已Star') starred += 1;
-      else if (st === '在学') learning += 1;
-      else if (st === '已吃透') mastered += 1;
+      if (st === '已收藏') starred += 1;
+      else if (st === '在看') learning += 1;
+      else if (st === '已看完') mastered += 1;
     }
     return { starred, learning, mastered };
   }, [allGithubRepos, state.githubRepoStatus]);
@@ -275,14 +276,14 @@ export function StudyProgressView() {
     const rawUrl = repoUrl.trim();
     const normalizedUrl = /^https?:\/\//i.test(rawUrl) ? rawUrl : `https://${rawUrl}`;
     if (!repoTitle.trim() || !rawUrl) return;
-    const repoMatch = normalizedUrl.match(/github\.com\/([^/]+\/[^/#?]+)/i);
+    const isBili = /bilibili\.com/i.test(normalizedUrl);
     addCustomGithubRepo({
       track: repoTrack,
-      repo: repoMatch ? repoMatch[1] : repoTitle.trim(),
+      repo: isBili ? 'B站 · 自定义' : '自定义课程',
       title: repoTitle.trim(),
       url: normalizedUrl,
-      summary: '自定义收藏学习仓库',
-      focus: repoFocus.trim() || '按需查阅核心模块',
+      summary: '手动添加的视频课程或学习入口',
+      focus: repoFocus.trim() || '按需跟看重点章节',
       skip: '',
     });
     setRepoTitle('');
@@ -311,7 +312,7 @@ export function StudyProgressView() {
       <div className="flex flex-wrap gap-6 border-b border-slate-200 dark:border-zinc-800">
         {[
           { id: 'checkin' as const, label: '每日打卡', icon: CalendarCheck },
-          { id: 'github' as const, label: 'GitHub 路线', icon: BookMarked },
+          { id: 'github' as const, label: '视频课程', icon: PlayCircle },
           { id: 'algo' as const, label: '刷题打卡', icon: Code2 },
           { id: 'project' as const, label: '滚雪球项目', icon: Layers },
           { id: 'roadmap' as const, label: '路线清单', icon: ListChecks },
@@ -839,7 +840,7 @@ export function StudyProgressView() {
 
             <div className="flex items-center gap-3 text-[13px] text-zinc-500 dark:text-zinc-400">
               <span className="font-mono tabular-nums">
-                已Star {repoStatusCounts.starred} · 在学 {repoStatusCounts.learning} · 已吃透{' '}
+                已收藏 {repoStatusCounts.starred} · 在看 {repoStatusCounts.learning} · 已看完{' '}
                 {repoStatusCounts.mastered}
               </span>
               <button
@@ -848,7 +849,7 @@ export function StudyProgressView() {
                 className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:bg-slate-50 dark:hover:bg-zinc-800 text-zinc-700 dark:text-zinc-200 font-medium flex items-center gap-1 cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" />
-                收藏仓库
+                收藏课程
               </button>
             </div>
           </div>
@@ -859,7 +860,7 @@ export function StudyProgressView() {
               className="rounded-xl border border-slate-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 space-y-3 shadow-[0_1px_2px_rgba(15,23,42,0.03)] dark:shadow-none"
             >
               <div className="text-sm font-bold text-zinc-900 dark:text-zinc-100">
-                添加自定义 GitHub 仓库
+                添加自定义视频课程
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                 <select
@@ -878,7 +879,7 @@ export function StudyProgressView() {
                   required
                   value={repoTitle}
                   onChange={(e) => setRepoTitle(e.target.value)}
-                  placeholder="标题，如：Nav2 官方教程"
+                  placeholder="课程名，如：B站 ROS2 导航实战"
                   className={inputClass}
                 />
                 <input
@@ -886,7 +887,7 @@ export function StudyProgressView() {
                   required
                   value={repoUrl}
                   onChange={(e) => setRepoUrl(e.target.value)}
-                  placeholder="https://github.com/..."
+                  placeholder="https://www.bilibili.com/video/..."
                   className={inputClass}
                 />
               </div>
@@ -928,7 +929,7 @@ export function StudyProgressView() {
                     {track}
                   </h4>
                   <span className="text-[13px] font-mono tabular-nums text-zinc-400">
-                    {items.length} 个仓库
+                    {items.length} 门课程
                   </span>
                 </div>
 
@@ -948,29 +949,24 @@ export function StudyProgressView() {
                               rel="noopener noreferrer"
                               className="text-[15px] font-semibold text-zinc-900 dark:text-zinc-50 hover:text-indigo-600 dark:hover:text-indigo-400 inline-flex items-center gap-1.5"
                             >
-                              <span className="font-mono">{item.repo}</span>
+                              <PlayCircle className="w-4 h-4 shrink-0 text-indigo-600/80 dark:text-indigo-400/80" />
+                              <span>{item.title}</span>
                               <ExternalLink className="w-3.5 h-3.5 shrink-0 opacity-60" />
                             </a>
+                            <span className="px-2 py-0.5 rounded-full bg-slate-100 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400 text-[13px]">
+                              {item.repo}
+                            </span>
                             {item.starter && (
                               <span className="px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300 text-[13px] font-medium">
                                 研一先看
                               </span>
                             )}
-                            {item.custom && (
-                              <span className="px-2 py-0.5 rounded-full bg-slate-100 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400 text-[13px]">
-                                自定义
-                              </span>
-                            )}
                           </div>
-                          <div className="text-sm text-zinc-700 dark:text-zinc-200">
-                            {item.title}
-                            {item.summary && (
-                              <span className="text-zinc-400 dark:text-zinc-500">
-                                {' '}
-                                · {item.summary}
-                              </span>
-                            )}
-                          </div>
+                          {item.summary && (
+                            <div className="text-sm text-zinc-600 dark:text-zinc-300">
+                              {item.summary}
+                            </div>
+                          )}
                           <div className="text-[13px] space-y-0.5 pt-0.5">
                             {item.focus && (
                               <div className="text-zinc-600 dark:text-zinc-300">
@@ -984,6 +980,20 @@ export function StudyProgressView() {
                                 {item.skip}
                               </div>
                             )}
+                            {item.companionUrl && (
+                              <div className="pt-1">
+                                <a
+                                  href={item.companionUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex items-center gap-1 text-[13px] text-zinc-500 hover:text-indigo-600 dark:text-zinc-400 dark:hover:text-indigo-400"
+                                >
+                                  <BookOpen className="w-3.5 h-3.5 shrink-0" />
+                                  <span>配套文档/代码：{item.companionLabel ?? '查看资料'}</span>
+                                  <ExternalLink className="w-3 h-3 shrink-0 opacity-60" />
+                                </a>
+                              </div>
+                            )}
                           </div>
                         </div>
 
@@ -993,7 +1003,7 @@ export function StudyProgressView() {
                             onChange={(e) =>
                               setGithubRepoStatus(item.id, e.target.value as RepoStudyStatus)
                             }
-                            aria-label={`更新 ${item.repo} 学习状态`}
+                            aria-label={`更新 ${item.title} 学习状态`}
                             className={`rounded-lg border px-2.5 py-1.5 text-[13px] font-medium cursor-pointer transition-colors ${getRepoStatusStyle(
                               status
                             )}`}

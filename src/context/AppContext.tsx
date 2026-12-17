@@ -88,10 +88,19 @@ export function migrateStoredState(parsed: Partial<AppState>): AppState {
         }
       : INITIAL_STATE.checkIn;
 
-  const githubRepoStatus: Record<string, RepoStudyStatus> =
-    parsed.githubRepoStatus && typeof parsed.githubRepoStatus === 'object'
-      ? parsed.githubRepoStatus
-      : {};
+  const normalizeRepoStatus = (val: unknown): RepoStudyStatus => {
+    if (val === '已Star' || val === '已收藏') return '已收藏';
+    if (val === '在学' || val === '在看') return '在看';
+    if (val === '已吃透' || val === '已看完') return '已看完';
+    return '未开始';
+  };
+
+  const githubRepoStatus: Record<string, RepoStudyStatus> = {};
+  if (parsed.githubRepoStatus && typeof parsed.githubRepoStatus === 'object') {
+    for (const [k, v] of Object.entries(parsed.githubRepoStatus)) {
+      githubRepoStatus[k] = normalizeRepoStatus(v);
+    }
+  }
 
   const customGithubRepos: GithubRoadmapItem[] = Array.isArray(parsed.customGithubRepos)
     ? parsed.customGithubRepos
