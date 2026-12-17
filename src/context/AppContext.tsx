@@ -118,6 +118,32 @@ export function migrateStoredState(parsed: Partial<AppState>): AppState {
     studyTasks = [...INITIAL_STATE.studyTasks, ...customUserTasks];
   }
 
+  let projectMilestones = Array.isArray(parsed.projectMilestones)
+    ? parsed.projectMilestones
+    : INITIAL_STATE.projectMilestones;
+
+  if (storedVersion < 6) {
+    const freshV4V5 = new Map(
+      INITIAL_STATE.projectMilestones
+        .filter((m) => m.id === 'pm-v04' || m.id === 'pm-v05')
+        .map((m) => [m.id, m])
+    );
+    projectMilestones = projectMilestones.map((m) => {
+      const fresh = freshV4V5.get(m.id);
+      if (!fresh) return m;
+      const doneMap = new Map(m.tasks.map((t) => [t.id, t.done]));
+      const freshIds = new Set(fresh.tasks.map((t) => t.id));
+      const customTasks = m.tasks.filter((t) => !freshIds.has(t.id));
+      return {
+        ...fresh,
+        tasks: [
+          ...fresh.tasks.map((t) => ({ ...t, done: doneMap.get(t.id) ?? t.done })),
+          ...customTasks,
+        ],
+      };
+    });
+  }
+
   return {
     ...INITIAL_STATE,
     ...parsed,
@@ -126,6 +152,7 @@ export function migrateStoredState(parsed: Partial<AppState>): AppState {
     companies,
     jobs,
     studyTasks,
+    projectMilestones,
     checkIn,
     githubRepoStatus,
     customGithubRepos,

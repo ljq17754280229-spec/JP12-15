@@ -14,7 +14,7 @@ export const REMOVED_DEFENSE_COMPANY_IDS: readonly string[] = [
 ];
 
 export const INITIAL_STATE: AppState = {
-  schemaVersion: 5,
+  schemaVersion: 6,
   targetPoolSize: 80,
   cities: [
     {
@@ -1559,23 +1559,23 @@ export const INITIAL_STATE: AppState = {
     {
       id: 'pm-v04',
       version: 'v0.4',
-      title: '高性能底层 + ROS2 桥接',
-      summary: '引入 epoll 事件驱动与共享内存零拷贝，无缝桥接 ROS2 Lifecycle 状态机节点。',
+      title: '落地实验室无人船 · 船岸 ROS2 协同架构',
+      summary: '把 v0.1–v0.3 零件接入实验室 Linux 无人船（USV）上位机：epoll + 零拷贝桥接 ROS2，打通船端与岸基站 DDS/QoS 通信、断链重连与失联降级返航。',
       tasks: [
-        { id: 'pm-v04-1', text: '网络 I/O 升级为 Linux epoll 事件循环', done: false },
-        { id: 'pm-v04-2', text: '高频数据链路接入共享内存或 ROS2 进程内零拷贝', done: false },
-        { id: 'pm-v04-3', text: '封装 ROS2 rclcpp 桥接节点与 Lifecycle 生命周期管理', done: false },
+        { id: 'pm-v04-1', text: '网络 I/O 升级为 Linux epoll 事件循环，高频传感器链路接入共享内存或 ROS2 进程内零拷贝', done: false },
+        { id: 'pm-v04-2', text: '落地实验室无人船（USV）上位机：封装 ROS2 rclcpp 节点、Lifecycle 状态机与失联安全返航降级', done: false },
+        { id: 'pm-v04-3', text: '打通船端—岸基监控站（或双船）DDS/QoS 分布式通信，验证水上弱网断链自动重连与恢复', done: false },
       ],
     },
     {
       id: 'pm-v05',
       version: 'v0.5',
-      title: '压测与工程化验收（封神一步）',
-      summary: '补齐单测、长时间内存泄漏排查与量化性能对比报告，尽量接入实验室上位机落地。',
+      title: '真实水域量化测试 + 工程化验收（冲 S1 标杆）',
+      summary: '告别纯仿真 demo：补齐 gtest 单测、ASan 长稳拷机与真实水域跑船数据，最终沉淀为「基于 ROS2 的自主水面无人艇船岸协同系统」。',
       tasks: [
-        { id: 'pm-v05-1', text: '接入 GoogleTest 编写核心协议与队列单元测试', done: false },
-        { id: 'pm-v05-2', text: '使用 ASan / Valgrind 长时间拷机验证 0 内存泄漏', done: false },
-        { id: 'pm-v05-3', text: '输出优化前后延迟/吞吐量量化对比数据与架构图', done: false },
+        { id: 'pm-v05-1', text: '接入 GoogleTest (gtest) 编写帧协议、队列与状态机单测，配合 rosbag2 录包离线回归排查', done: false },
+        { id: 'pm-v05-2', text: '使用 ASan / Valgrind 长时间拷机验证 0 内存泄漏，实测船岸弱网与传感器失效容错', done: false },
+        { id: 'pm-v05-3', text: '采集真实水域测试数据（端到端延迟、丢包恢复耗时、连续运行时长），整理架构图与简历量化亮点', done: false },
       ],
     },
   ],
