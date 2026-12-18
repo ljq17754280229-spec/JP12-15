@@ -1,5 +1,7 @@
 export type CompanySector = '非消费电子' | '消费电子';
 export type SectorFilter = '全部' | CompanySector;
+export type CompanyFocusTrack = '机器人 / ROS2' | 'Linux C++ / 智驾';
+export type FocusTrackFilter = '全部' | CompanyFocusTrack;
 export type CityStage = '正在调研' | '待开始' | '已完成';
 export type JobStatus =
   | '未看JD'
@@ -34,6 +36,7 @@ export interface Company {
   id: string;
   cityId: string;
   sector: CompanySector;
+  focusTrack?: CompanyFocusTrack;
   name: string;
   industry: string;
   careerUrl: string;
@@ -220,15 +223,12 @@ export const PRESET_SKILL_TAGS: string[] = [
   '共享内存/零拷贝',
   'CMake',
   'GDB/ASan',
+  'gtest',
   'DDS',
   '串口/CAN',
   'Qt',
   '数据结构与算法',
   'C语言',
-  'STM32',
-  'FreeRTOS',
-  'AUTOSAR',
-  '硬件调试',
   'EtherCAT',
   'Linux驱动',
   'SLAM基础',

@@ -14,7 +14,15 @@ import {
   Trash2,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
-import type { City, CityStage, Company, CompanySector, SectorFilter } from '../types';
+import type {
+  City,
+  CityStage,
+  Company,
+  CompanyFocusTrack,
+  CompanySector,
+  FocusTrackFilter,
+  SectorFilter,
+} from '../types';
 import { Modal } from '../components/Modal';
 import { SectorSwitch } from '../components/SectorSwitch';
 import { JobFormModal } from '../components/JobFormModal';
@@ -53,6 +61,7 @@ export function CitiesCompaniesView({
     useApp();
 
   const [searchText, setSearchText] = useState('');
+  const [focusFilter, setFocusFilter] = useState<FocusTrackFilter>('全部');
   const [industryFilter, setIndustryFilter] = useState('全部行业');
   const [onlyUnsurveyed, setOnlyUnsurveyed] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -69,6 +78,7 @@ export function CitiesCompaniesView({
   const [editingComp, setEditingComp] = useState<Company | null>(null);
   const [compName, setCompName] = useState('');
   const [compSector, setCompSector] = useState<CompanySector>('非消费电子');
+  const [compFocusTrack, setCompFocusTrack] = useState<CompanyFocusTrack>('机器人 / ROS2');
   const [compIndustry, setCompIndustry] = useState('');
   const [compUrl, setCompUrl] = useState('');
   const [compKeywords, setCompKeywords] = useState('');
@@ -157,12 +167,17 @@ export function CitiesCompaniesView({
   };
 
   const openCreateCompany = () => {
+    const defaultTrack: CompanyFocusTrack =
+      focusFilter === 'Linux C++ / 智驾' ? 'Linux C++ / 智驾' : '机器人 / ROS2';
     setEditingComp(null);
     setCompName('');
     setCompSector(sectorFilter === '消费电子' ? '消费电子' : '非消费电子');
+    setCompFocusTrack(defaultTrack);
     setCompIndustry('');
     setCompUrl('');
-    setCompKeywords('嵌入式软件 / C++ / Linux');
+    setCompKeywords(
+      defaultTrack === '机器人 / ROS2' ? 'C++ / Linux / ROS2' : '嵌入式Linux / C++ / 多线程'
+    );
     setCompNotes('');
     setCompModalOpen(true);
   };
@@ -171,6 +186,7 @@ export function CitiesCompaniesView({
     setEditingComp(comp);
     setCompName(comp.name);
     setCompSector(comp.sector);
+    setCompFocusTrack(comp.focusTrack ?? 'Linux C++ / 智驾');
     setCompIndustry(comp.industry);
     setCompUrl(comp.careerUrl);
     setCompKeywords(comp.searchKeywords);
@@ -185,6 +201,7 @@ export function CitiesCompaniesView({
       updateCompany(editingComp.id, {
         name: compName.trim(),
         sector: compSector,
+        focusTrack: compFocusTrack,
         industry: compIndustry.trim() || '硬科技研发',
         careerUrl: compUrl.trim(),
         searchKeywords: compKeywords.trim(),
@@ -194,6 +211,7 @@ export function CitiesCompaniesView({
       addCompany({
         cityId: selectedCity.id,
         sector: compSector,
+        focusTrack: compFocusTrack,
         name: compName.trim(),
         industry: compIndustry.trim() || '硬科技研发',
         careerUrl: compUrl.trim(),
@@ -212,6 +230,19 @@ export function CitiesCompaniesView({
     window.setTimeout(() => setCopiedId(null), 1500);
   };
 
+  const getTrack = (c: Company): CompanyFocusTrack => c.focusTrack ?? 'Linux C++ / 智驾';
+
+  const globalTrackCounts = useMemo(() => {
+    const scoped = state.companies.filter(
+      (c) => sectorFilter === '全部' || c.sector === sectorFilter
+    );
+    return {
+      all: scoped.length,
+      robotics: scoped.filter((c) => getTrack(c) === '机器人 / ROS2').length,
+      linux: scoped.filter((c) => getTrack(c) === 'Linux C++ / 智驾').length,
+    };
+  }, [state.companies, sectorFilter]);
+
   const cityAllSectorCompanies = useMemo(() => {
     if (!selectedCity) return [];
     return state.companies.filter(
@@ -221,6 +252,15 @@ export function CitiesCompaniesView({
     );
   }, [selectedCity, state.companies, sectorFilter]);
 
+  const cityTrackCounts = useMemo(
+    () => ({
+      all: cityAllSectorCompanies.length,
+      robotics: cityAllSectorCompanies.filter((c) => getTrack(c) === '机器人 / ROS2').length,
+      linux: cityAllSectorCompanies.filter((c) => getTrack(c) === 'Linux C++ / 智驾').length,
+    }),
+    [cityAllSectorCompanies]
+  );
+
   const availableIndustries = useMemo(() => {
     const set = new Set(cityAllSectorCompanies.map((c) => c.industry));
     return ['全部行业', ...Array.from(set)];
@@ -229,6 +269,7 @@ export function CitiesCompaniesView({
   const filteredCompanies = useMemo(() => {
     const q = searchText.trim().toLowerCase();
     return cityAllSectorCompanies.filter((c) => {
+      if (focusFilter !== '全部' && getTrack(c) !== focusFilter) return false;
       if (industryFilter !== '全部行业' && c.industry !== industryFilter) return false;
       if (onlyUnsurveyed && c.surveyed) return false;
       if (
@@ -242,7 +283,7 @@ export function CitiesCompaniesView({
       }
       return true;
     });
-  }, [cityAllSectorCompanies, industryFilter, onlyUnsurveyed, searchText]);
+  }, [cityAllSectorCompanies, focusFilter, industryFilter, onlyUnsurveyed, searchText]);
 
   const citySurveyedCount = cityAllSectorCompanies.filter((c) => c.surveyed).length;
   const cityPct =
@@ -258,33 +299,67 @@ export function CitiesCompaniesView({
       {!selectedCity ? (
         <>
           {/* Clean Header Strip */}
-          <div className="flex flex-wrap items-end justify-between gap-4">
-            <SectorSwitch
-              value={sectorFilter}
-              onChange={onSectorFilterChange}
-              counts={globalCounts}
-            />
-            <button
-              type="button"
-              onClick={openCreateCity}
-              className="px-4 py-2 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-white dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-white text-sm font-medium flex items-center gap-1.5 cursor-pointer shrink-0 transition-colors"
-            >
-              <Plus className="w-4 h-4" />
-              添加城市
-            </button>
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-end justify-between gap-4">
+              <SectorSwitch
+                value={sectorFilter}
+                onChange={onSectorFilterChange}
+                counts={globalCounts}
+              />
+              <button
+                type="button"
+                onClick={openCreateCity}
+                className="px-4 py-2 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-white dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-white text-sm font-medium flex items-center gap-1.5 cursor-pointer shrink-0 transition-colors"
+              >
+                <Plus className="w-4 h-4" />
+                添加城市
+              </button>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              {([
+                { key: '全部' as const, label: '全部路线', count: globalTrackCounts.all },
+                { key: '机器人 / ROS2' as const, label: '机器人 / ROS2', count: globalTrackCounts.robotics },
+                { key: 'Linux C++ / 智驾' as const, label: 'Linux C++ / 智驾', count: globalTrackCounts.linux },
+              ]).map((item) => {
+                const active = focusFilter === item.key;
+                return (
+                  <button
+                    key={item.key}
+                    type="button"
+                    onClick={() => setFocusFilter(item.key)}
+                    className={`px-3 py-1.5 rounded-lg text-[13px] font-medium transition-colors cursor-pointer ${
+                      active
+                        ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900'
+                        : 'bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 text-zinc-600 dark:text-zinc-300 hover:border-zinc-400'
+                    }`}
+                  >
+                    {item.label}{' '}
+                    <span className="font-mono tabular-nums opacity-75">{item.count}</span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
           {/* City Cards Grid */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {state.cities.map((city) => {
               const allInCity = state.companies.filter((c) => c.cityId === city.id);
-              const scoped = allInCity.filter(
+              const sectorScoped = allInCity.filter(
                 (c) => sectorFilter === '全部' || c.sector === sectorFilter
+              );
+              const scoped = sectorScoped.filter(
+                (c) => focusFilter === '全部' || getTrack(c) === focusFilter
               );
               const surveyed = scoped.filter((c) => c.surveyed).length;
               const pct = scoped.length > 0 ? Math.round((surveyed / scoped.length) * 100) : 0;
-              const nonConCount = allInCity.filter((c) => c.sector === '非消费电子').length;
-              const conCount = allInCity.filter((c) => c.sector === '消费电子').length;
+              const roboticsCount = sectorScoped.filter(
+                (c) => getTrack(c) === '机器人 / ROS2'
+              ).length;
+              const linuxCount = sectorScoped.filter(
+                (c) => getTrack(c) === 'Linux C++ / 智驾'
+              ).length;
               const companyIds = new Set(scoped.map((c) => c.id));
               const jobsCount = state.jobs.filter((j) => companyIds.has(j.companyId)).length;
 
@@ -347,8 +422,8 @@ export function CitiesCompaniesView({
                     </p>
 
                     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-zinc-500 dark:text-zinc-400">
-                      <span>非消费电子 <strong className="font-mono text-zinc-800 dark:text-zinc-200">{nonConCount}</strong></span>
-                      <span>消费电子 <strong className="font-mono text-zinc-800 dark:text-zinc-200">{conCount}</strong></span>
+                      <span>机器人/ROS2 <strong className="font-mono text-indigo-700 dark:text-indigo-300">{roboticsCount}</strong></span>
+                      <span>Linux/智驾 <strong className="font-mono text-zinc-800 dark:text-zinc-200">{linuxCount}</strong></span>
                       <span>岗位 <strong className="font-mono text-zinc-800 dark:text-zinc-200">{jobsCount}</strong></span>
                     </div>
                   </div>
@@ -356,7 +431,7 @@ export function CitiesCompaniesView({
                   <div className="pt-4 border-t border-slate-100 dark:border-zinc-800 space-y-2.5">
                     <div className="flex items-center justify-between text-[13px]">
                       <span className="text-zinc-500 dark:text-zinc-400">
-                        调研进度（{sectorFilter}）
+                        调研进度（{focusFilter === '全部' ? sectorFilter : focusFilter}）
                       </span>
                       <span className="font-mono font-semibold tabular-nums text-zinc-800 dark:text-zinc-200">
                         {surveyed} / {scoped.length} ({pct}%)
@@ -464,6 +539,29 @@ export function CitiesCompaniesView({
               />
 
               <div className="flex flex-wrap items-center gap-2">
+                {([
+                  { key: '全部' as const, label: '全部', count: cityTrackCounts.all },
+                  { key: '机器人 / ROS2' as const, label: '机器人 / ROS2', count: cityTrackCounts.robotics },
+                  { key: 'Linux C++ / 智驾' as const, label: 'Linux C++ / 智驾', count: cityTrackCounts.linux },
+                ]).map((item) => {
+                  const active = focusFilter === item.key;
+                  return (
+                    <button
+                      key={item.key}
+                      type="button"
+                      onClick={() => setFocusFilter(item.key)}
+                      className={`px-2.5 py-1.5 rounded-lg text-[13px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                        active
+                          ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900'
+                          : 'border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300 hover:border-zinc-400'
+                      }`}
+                    >
+                      {item.label}{' '}
+                      <span className="font-mono tabular-nums opacity-75">{item.count}</span>
+                    </button>
+                  );
+                })}
+
                 <select
                   value={industryFilter}
                   onChange={(e) => setIndustryFilter(e.target.value)}
@@ -527,15 +625,16 @@ export function CitiesCompaniesView({
                             <h4 className="text-base font-bold text-zinc-900 dark:text-zinc-50">
                               {comp.name}
                             </h4>
-                            <span
-                              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[13px] font-medium ${
-                                comp.sector === '消费电子'
-                                  ? 'bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300'
-                                  : 'bg-slate-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300'
-                              }`}
-                            >
-                              {comp.sector}
-                            </span>
+                            {getTrack(comp) === '机器人 / ROS2' && (
+                              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[13px] font-medium bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300">
+                                机器人 / ROS2
+                              </span>
+                            )}
+                            {comp.sector === '消费电子' && (
+                              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[13px] font-medium bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300">
+                                消费电子
+                              </span>
+                            )}
                           </div>
                           <p className="text-[13px] text-zinc-500 dark:text-zinc-400 mt-0.5">
                             {comp.industry}
@@ -775,25 +874,48 @@ export function CitiesCompaniesView({
         maxWidthClass="max-w-lg"
       >
         <form onSubmit={submitCompany} className="space-y-4">
-          <div>
-            <label className="block text-[13px] font-medium text-zinc-600 dark:text-zinc-400 mb-1.5">
-              赛道大类 *
-            </label>
-            <div className="grid grid-cols-2 gap-2">
-              {(['非消费电子', '消费电子'] as const).map((sec) => (
-                <button
-                  key={sec}
-                  type="button"
-                  onClick={() => setCompSector(sec)}
-                  className={`py-2 rounded-lg text-sm font-medium border transition-colors cursor-pointer ${
-                    compSector === sec
-                      ? 'bg-zinc-900 text-white border-zinc-900 dark:bg-zinc-100 dark:text-zinc-900 dark:border-zinc-100'
-                      : 'border-slate-200 dark:border-zinc-700 text-zinc-600 dark:text-zinc-300'
-                  }`}
-                >
-                  {sec}
-                </button>
-              ))}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div>
+              <label className="block text-[13px] font-medium text-zinc-600 dark:text-zinc-400 mb-1.5">
+                路线分类 *
+              </label>
+              <div className="grid grid-cols-2 gap-2">
+                {(['机器人 / ROS2', 'Linux C++ / 智驾'] as const).map((tr) => (
+                  <button
+                    key={tr}
+                    type="button"
+                    onClick={() => setCompFocusTrack(tr)}
+                    className={`py-2 px-2 rounded-lg text-[13px] font-medium border transition-colors cursor-pointer whitespace-nowrap ${
+                      compFocusTrack === tr
+                        ? 'bg-indigo-600 text-white border-indigo-600 dark:bg-indigo-500 dark:border-indigo-500'
+                        : 'border-slate-200 dark:border-zinc-700 text-zinc-600 dark:text-zinc-300'
+                    }`}
+                  >
+                    {tr === '机器人 / ROS2' ? '机器人/ROS2' : 'Linux/智驾'}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div>
+              <label className="block text-[13px] font-medium text-zinc-600 dark:text-zinc-400 mb-1.5">
+                赛道大类 *
+              </label>
+              <div className="grid grid-cols-2 gap-2">
+                {(['非消费电子', '消费电子'] as const).map((sec) => (
+                  <button
+                    key={sec}
+                    type="button"
+                    onClick={() => setCompSector(sec)}
+                    className={`py-2 rounded-lg text-[13px] font-medium border transition-colors cursor-pointer ${
+                      compSector === sec
+                        ? 'bg-zinc-900 text-white border-zinc-900 dark:bg-zinc-100 dark:text-zinc-900 dark:border-zinc-100'
+                        : 'border-slate-200 dark:border-zinc-700 text-zinc-600 dark:text-zinc-300'
+                    }`}
+                  >
+                    {sec}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
 

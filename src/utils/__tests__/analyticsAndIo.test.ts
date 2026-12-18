@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { INITIAL_STATE, REMOVED_DEFENSE_COMPANY_IDS } from '../../data/seedData';
+import {
+  INITIAL_STATE,
+  REMOVED_DEFENSE_COMPANY_IDS,
+  REMOVED_MCU_COMPANY_IDS,
+} from '../../data/seedData';
 import { GITHUB_ROADMAP_ITEMS } from '../../data/githubRoadmaps';
 import { migrateStoredState } from '../../context/AppContext';
 import type { CheckInTracker } from '../../types';
@@ -42,8 +46,9 @@ describe('skillAnalytics', () => {
     expect(nonConsumerGaps.some((g) => g.skillName === 'SLAM基础')).toBe(false);
 
     const cpp = nonConsumerGaps.find((g) => g.skillName === 'C++17');
-    expect(cpp?.jobCount).toBe(4);
+    expect(cpp?.jobCount).toBe(5);
     expect(cpp?.mastery).toBe('基础上手');
+    expect(nonConsumerGaps.some((g) => g.skillName === 'gtest')).toBe(true);
   });
 });
 
@@ -124,7 +129,7 @@ describe('JSON and Excel I/O', () => {
 });
 
 describe('seed data integrity and schema migration', () => {
-  it('contains 5 pure-market cities and 120 valid unique companies with zero defense IDs', () => {
+  it('contains 5 pure-market cities and 108 pure-blood companies with zero defense or pure-MCU IDs', () => {
     expect(INITIAL_STATE.cities.map((c) => c.name)).toEqual([
       '合肥',
       '苏州',
@@ -132,16 +137,22 @@ describe('seed data integrity and schema migration', () => {
       '杭州',
       '无锡',
     ]);
-    expect(INITIAL_STATE.companies.length).toBe(120);
-    expect(INITIAL_STATE.companies.filter((c) => c.sector === '非消费电子').length).toBe(100);
-    expect(INITIAL_STATE.companies.filter((c) => c.sector === '消费电子').length).toBe(20);
+    expect(INITIAL_STATE.companies.length).toBe(108);
+    expect(INITIAL_STATE.companies.filter((c) => c.sector === '非消费电子').length).toBe(97);
+    expect(INITIAL_STATE.companies.filter((c) => c.sector === '消费电子').length).toBe(11);
+    expect(INITIAL_STATE.companies.filter((c) => c.focusTrack === '机器人 / ROS2').length).toBe(51);
+    expect(INITIAL_STATE.companies.filter((c) => c.focusTrack === 'Linux C++ / 智驾').length).toBe(57);
 
     const cityIds = new Set(INITIAL_STATE.cities.map((c) => c.id));
-    const removedSet = new Set(REMOVED_DEFENSE_COMPANY_IDS);
+    const removedSet = new Set([
+      ...REMOVED_DEFENSE_COMPANY_IDS,
+      ...REMOVED_MCU_COMPANY_IDS,
+    ]);
     const companyIds = new Set<string>();
     for (const comp of INITIAL_STATE.companies) {
       expect(companyIds.has(comp.id)).toBe(false);
       expect(removedSet.has(comp.id)).toBe(false);
+      expect(comp.focusTrack).toBeDefined();
       companyIds.add(comp.id);
       expect(cityIds.has(comp.cityId)).toBe(true);
     }
@@ -149,9 +160,11 @@ describe('seed data integrity and schema migration', () => {
     for (const job of INITIAL_STATE.jobs) {
       expect(companyIds.has(job.companyId)).toBe(true);
     }
+    expect(INITIAL_STATE.skills.some((s) => s.id === 'sk-gtest')).toBe(true);
+    expect(INITIAL_STATE.skills.some((s) => s.id === 'sk-stm32')).toBe(false);
   });
 
-  it('migrates v1 snapshot to v6 removing defense institutes, adding Wuxi, and preserving user edits', () => {
+  it('migrates v1 snapshot to v7 removing defense/MCU companies, adding Wuxi and 26 robotics companies, and preserving user edits', () => {
     const v1Cities = INITIAL_STATE.cities.filter(
       (c) => c.id === 'city-hefei' || c.id === 'city-suzhou'
     );
@@ -191,13 +204,13 @@ describe('seed data integrity and schema migration', () => {
       jobs: v1Jobs,
     });
 
-    expect(migrated.schemaVersion).toBe(6);
+    expect(migrated.schemaVersion).toBe(7);
     expect(migrated.cities.some((c) => c.id === 'city-custom')).toBe(true);
     expect(migrated.cities.some((c) => c.id === 'city-nanjing')).toBe(true);
     expect(migrated.cities.some((c) => c.id === 'city-hangzhou')).toBe(true);
     expect(migrated.cities.some((c) => c.id === 'city-wuxi')).toBe(true);
     expect(migrated.cities.length).toBe(6);
-    expect(migrated.companies.length).toBe(120);
+    expect(migrated.companies.length).toBe(108);
     expect(migrated.companies.some((c) => c.id === 'hf-cetc38')).toBe(false);
     expect(migrated.companies.find((c) => c.id === 'hf-nio')?.surveyed).toBe(true);
     expect(migrated.jobs.find((j) => j.id === 'job-sample-3')?.companyId).toBe('hf-sungrow');
@@ -205,7 +218,7 @@ describe('seed data integrity and schema migration', () => {
     expect(migrated.githubRepoStatus).toEqual({});
   });
 
-  it('migrates v2 snapshot to v6 removing all 10 defense institutes and keeping custom user stage', () => {
+  it('migrates v2 snapshot to v7 removing all defense and MCU companies and keeping custom user stage', () => {
     const v2Cities = INITIAL_STATE.cities
       .filter((c) => c.id !== 'city-wuxi')
       .map((c) => (c.id === 'city-nanjing' ? { ...c, stage: '正在调研' as const } : c));
@@ -235,21 +248,21 @@ describe('seed data integrity and schema migration', () => {
       jobs: v2Jobs,
     });
 
-    expect(migrated.schemaVersion).toBe(6);
+    expect(migrated.schemaVersion).toBe(7);
     expect(migrated.cities.length).toBe(5);
     expect(migrated.cities.find((c) => c.id === 'city-nanjing')?.stage).toBe('正在调研');
     expect(migrated.cities.find((c) => c.id === 'city-nanjing')?.tierTag).not.toContain('军工');
     expect(migrated.cities.find((c) => c.id === 'city-hefei')?.pros).not.toContain('军工');
     expect(migrated.cities.find((c) => c.id === 'city-hangzhou')?.pros).not.toContain('电科52所');
-    expect(migrated.companies.length).toBe(120);
+    expect(migrated.companies.length).toBe(108);
     for (const id of REMOVED_DEFENSE_COMPANY_IDS) {
       expect(migrated.companies.some((c) => c.id === id)).toBe(false);
     }
-    expect(migrated.companies.filter((c) => c.cityId === 'city-wuxi').length).toBe(24);
+    expect(migrated.companies.filter((c) => c.cityId === 'city-wuxi').length).toBe(18);
     expect(migrated.jobs.find((j) => j.id === 'job-sample-3')?.companyId).toBe('hf-sungrow');
   });
 
-  it('migrates v3 snapshot to v6 adding checkIn defaults without touching existing data', () => {
+  it('migrates v3 snapshot to v7 adding checkIn defaults without losing edits', () => {
     const v3Companies = INITIAL_STATE.companies.map((c) =>
       c.id === 'hz-hikrobot' ? { ...c, notes: '自定义备注' } : c
     );
@@ -260,8 +273,8 @@ describe('seed data integrity and schema migration', () => {
       jobs: INITIAL_STATE.jobs,
     });
 
-    expect(migrated.schemaVersion).toBe(6);
-    expect(migrated.companies.length).toBe(120);
+    expect(migrated.schemaVersion).toBe(7);
+    expect(migrated.companies.length).toBe(108);
     expect(migrated.companies.find((c) => c.id === 'hz-hikrobot')?.notes).toBe('自定义备注');
     expect(migrated.checkIn.weeklyGoalDays).toBe(5);
     expect(migrated.checkIn.habits.length).toBe(4);
@@ -270,7 +283,7 @@ describe('seed data integrity and schema migration', () => {
     expect(migrated.customGithubRepos).toEqual([]);
   });
 
-  it('migrates v4/v5 snapshots to v6 upgrading studyTasks and v0.4/v0.5 USV milestones while preserving custom tasks', () => {
+  it('migrates v4/v5 snapshots to v7 upgrading studyTasks and v0.4/v0.5 USV milestones while preserving custom tasks', () => {
     const migrated = migrateStoredState({
       schemaVersion: 5,
       cities: INITIAL_STATE.cities,
@@ -291,13 +304,94 @@ describe('seed data integrity and schema migration', () => {
       ),
     });
 
-    expect(migrated.schemaVersion).toBe(6);
+    expect(migrated.schemaVersion).toBe(7);
     const v04 = migrated.projectMilestones.find((m) => m.id === 'pm-v04');
     const v05 = migrated.projectMilestones.find((m) => m.id === 'pm-v05');
     expect(v04?.title).toContain('无人船');
     expect(v04?.tasks.find((t) => t.id === 'pm-v04-1')?.done).toBe(true);
     expect(v04?.tasks.some((t) => t.id === 'pmt-custom-1')).toBe(true);
     expect(v05?.title).toContain('真实水域');
+  });
+
+  it('migrates v6 snapshot to v7 purging 38 pure-MCU companies, adding 26 robotics companies, and upgrading job-sample-4', () => {
+    const mcuStubs = REMOVED_MCU_COMPANY_IDS.map((id) => ({
+      id,
+      cityId: id.startsWith('hf-')
+        ? 'city-hefei'
+        : id.startsWith('sz-')
+        ? 'city-suzhou'
+        : id.startsWith('nj-')
+        ? 'city-nanjing'
+        : id.startsWith('hz-')
+        ? 'city-hangzhou'
+        : 'city-wuxi',
+      sector: '非消费电子' as const,
+      name: id,
+      industry: '芯片/MCU',
+      careerUrl: '',
+      searchKeywords: '',
+      notes: '',
+      surveyed: false,
+    }));
+    const customCompany = {
+      id: 'comp-user-custom',
+      cityId: 'city-hefei',
+      sector: '非消费电子' as const,
+      name: '用户自建公司',
+      industry: '机器人',
+      careerUrl: '',
+      searchKeywords: '',
+      notes: '',
+      surveyed: true,
+    };
+    const v6Companies = [
+      ...INITIAL_STATE.companies
+        .filter(
+          (c) =>
+            ![
+              'hf-gensong', 'hf-sineva', 'hf-lingdong', 'hf-zerith', 'hf-hebin', 'hf-hitunan',
+              'sz-elite', 'sz-fairino', 'sz-magiclab', 'sz-galaxea', 'sz-galbot', 'sz-linkhou',
+              'nj-yijiahe', 'nj-tetraelc', 'nj-kyoung', 'nj-iimt', 'nj-weilan',
+              'hz-lanxin', 'hz-iplusmobot', 'hz-spiritai', 'hz-westlake', 'hz-shenhao',
+              'wx-standard', 'wx-tianqing', 'wx-discover', 'wx-juxie',
+            ].includes(c.id)
+        )
+        .map((c) => (c.id === 'hf-nio' ? { ...c, surveyed: true } : c)),
+      ...mcuStubs,
+      customCompany,
+    ];
+    const v6Jobs = INITIAL_STATE.jobs.map((j) =>
+      j.id === 'job-sample-4'
+        ? { ...j, companyId: 'sz-bosch', title: '汽车电子底层软件工程师 (MCU)' }
+        : j
+    );
+
+    const migrated = migrateStoredState({
+      schemaVersion: 6,
+      cities: INITIAL_STATE.cities,
+      companies: v6Companies,
+      jobs: v6Jobs,
+      skills: [
+        ...INITIAL_STATE.skills.filter((s) => s.id !== 'sk-gtest'),
+        { id: 'sk-stm32', name: 'STM32', category: '汽车电子与底层', mastery: '未开始', note: '' },
+        { id: 'sk-rtos', name: 'FreeRTOS', category: '汽车电子与底层', mastery: '了解概念', note: '保留用户修改' },
+      ],
+    });
+
+    expect(migrated.schemaVersion).toBe(7);
+    expect(migrated.companies.length).toBe(109); // 108 seed + 1 customCompany
+    for (const id of REMOVED_MCU_COMPANY_IDS) {
+      expect(migrated.companies.some((c) => c.id === id)).toBe(false);
+    }
+    for (const id of ['hf-gensong', 'sz-elite', 'nj-yijiahe', 'hz-lanxin', 'wx-standard']) {
+      expect(migrated.companies.some((c) => c.id === id)).toBe(true);
+    }
+    expect(migrated.companies.find((c) => c.id === 'hf-nio')?.surveyed).toBe(true);
+    expect(migrated.companies.find((c) => c.id === 'comp-user-custom')?.surveyed).toBe(true);
+    expect(migrated.jobs.find((j) => j.id === 'job-sample-4')?.companyId).toBe('hz-hikrobot');
+    expect(migrated.skills.some((s) => s.id === 'sk-stm32')).toBe(false);
+    expect(migrated.skills.some((s) => s.id === 'sk-rtos')).toBe(true);
+    expect(migrated.skills.some((s) => s.id === 'sk-gtest')).toBe(true);
   });
 });
 

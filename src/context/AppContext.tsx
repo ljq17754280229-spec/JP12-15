@@ -1,5 +1,9 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
-import { INITIAL_STATE, REMOVED_DEFENSE_COMPANY_IDS } from '../data/seedData';
+import {
+  INITIAL_STATE,
+  REMOVED_DEFENSE_COMPANY_IDS,
+  REMOVED_MCU_COMPANY_IDS,
+} from '../data/seedData';
 import type {
   AlgoLog,
   AppState,
@@ -144,6 +148,47 @@ export function migrateStoredState(parsed: Partial<AppState>): AppState {
     });
   }
 
+  if (storedVersion < 7) {
+    const removedMcuSet = new Set(REMOVED_MCU_COMPANY_IDS);
+    const seedCityMeta = new Map(INITIAL_STATE.cities.map((c) => [c.id, c]));
+    cities = cities.map((c) => {
+      const fresh = seedCityMeta.get(c.id);
+      return fresh ? { ...c, tierTag: fresh.tierTag, pros: fresh.pros } : c;
+    });
+
+    const seedTrackMap = new Map(
+      INITIAL_STATE.companies.map((c) => [c.id, c.focusTrack])
+    );
+    companies = companies
+      .filter((c) => !removedMcuSet.has(c.id))
+      .map((c) => {
+        const track = seedTrackMap.get(c.id);
+        return track ? { ...c, focusTrack: track } : c;
+      });
+
+    const replacementSample4 = INITIAL_STATE.jobs.find((j) => j.id === 'job-sample-4');
+    jobs = jobs
+      .map((j) => {
+        if (j.id === 'job-sample-4' && j.companyId === 'sz-bosch' && replacementSample4) {
+          return replacementSample4;
+        }
+        return j;
+      })
+      .filter((j) => !removedMcuSet.has(j.companyId));
+  }
+
+  let skills = Array.isArray(parsed.skills) ? parsed.skills : INITIAL_STATE.skills;
+  if (storedVersion < 7) {
+    const removedMcuSkills = new Set(['sk-stm32', 'sk-rtos', 'sk-autosar', 'sk-hw']);
+    skills = skills.filter(
+      (s) => !(removedMcuSkills.has(s.id) && s.mastery === '未开始')
+    );
+    const gtestSeed = INITIAL_STATE.skills.find((s) => s.id === 'sk-gtest');
+    if (gtestSeed && !skills.some((s) => s.id === 'sk-gtest' || s.name.toLowerCase() === 'gtest')) {
+      skills = [...skills, gtestSeed];
+    }
+  }
+
   return {
     ...INITIAL_STATE,
     ...parsed,
@@ -151,6 +196,7 @@ export function migrateStoredState(parsed: Partial<AppState>): AppState {
     cities,
     companies,
     jobs,
+    skills,
     studyTasks,
     projectMilestones,
     checkIn,

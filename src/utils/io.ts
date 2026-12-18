@@ -34,6 +34,12 @@ export function parseAndValidateImportJson(jsonText: string): AppState {
     companies: candidate.companies.map((c) => ({
       ...c,
       sector: c.sector === '消费电子' ? '消费电子' : '非消费电子',
+      focusTrack:
+        c.focusTrack === '机器人 / ROS2'
+          ? '机器人 / ROS2'
+          : c.focusTrack === 'Linux C++ / 智驾'
+          ? 'Linux C++ / 智驾'
+          : undefined,
       surveyed: Boolean(c.surveyed),
     })),
     jobs: candidate.jobs,
@@ -109,6 +115,7 @@ export function buildExcelWorkbook(state: AppState): XLSX.WorkBook {
   const companyRows = state.companies.map((comp) => ({
     城市: cityMap.get(comp.cityId)?.name ?? '未知',
     赛道大类: comp.sector,
+    路线分类: comp.focusTrack ?? 'Linux C++ / 智驾',
     公司名称: comp.name,
     细分行业: comp.industry,
     是否已看官网: comp.surveyed ? '已调研' : '未开始',
